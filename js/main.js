@@ -21,7 +21,11 @@ async function route() {
   view.replaceChildren();
   tabs.querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
   const t = TOOLS.find((x) => x.id === id);
+  document.body.classList.toggle('in-tool', !!t);
+  room?.focus(t ? t.id : null);
+  room?.setDisabled(!!t);
   if (!t) return home();
+  dialog.hidden = true;
   document.title = `${t.name} — Kitbag`;
   view.append(el('p', { class: 'mood' }, 'loading…'));
   try {
@@ -37,6 +41,7 @@ async function route() {
 
 function home() {
   document.title = 'Kitbag — background remover, image, audio & video converters';
+  if (room) { say(...WELCOME); return; }
   view.append(
     el('div', { class: 'mascot-wrap', html: mascotSVG('idle') }),
     el('p', { class: 'home-sub jp' }, 'ひとつの袋、いろんな道具。'),
@@ -45,6 +50,34 @@ function home() {
     el('div', { class: 'cards' }, TOOLS.map((t, i) => el('a', { class: 'card', href: `#/${t.id}` },
       el('i', {}, String(i + 1).padStart(2, '0')), el('b', {}, t.name), el('em', {}, t.jp), el('span', {}, t.blurb)))),
   );
+}
+
+/* 3D room (falls back to the flat page if WebGL isn't available) */
+const dialog = $('#dialog');
+let typer = 0;
+function say(jp, en) {
+  if (!room) return;
+  clearInterval(typer);
+  dialog.hidden = false;
+  const jpEl = dialog.querySelector('.jp'), enEl = dialog.querySelector('.en');
+  jpEl.textContent = jp; enEl.textContent = '';
+  let i = 0;
+  typer = setInterval(() => { enEl.textContent = en.slice(0, ++i); if (i >= en.length) clearInterval(typer); }, 28);
+}
+const WELCOME = ['いらっしゃいませ！道具を選んでね。', 'Welcome in! Pick a station to get started.'];
+let room = null;
+try {
+  const { createRoom } = await import('./room.js');
+  room = createRoom($('#room'), {
+    onPick: (id) => { location.hash = `#/${id}`; },
+    onHover: (id) => {
+      const t = TOOLS.find((x) => x.id === id);
+      if (t) say(`${t.jp} — ${t.name}`, t.blurb); else say(...WELCOME);
+    },
+  });
+  document.body.classList.add('has-room');
+} catch (e) {
+  console.warn('3D room unavailable, using the flat page', e);
 }
 
 addEventListener('hashchange', route);
@@ -90,6 +123,4 @@ function frame() {
   }
   if (!reduce) requestAnimationFrame(frame);
 }
-addEventListener('resize', size);
-size();
-frame();
+if (!room) { addEventListener('resize', size); size(); frame(); }
