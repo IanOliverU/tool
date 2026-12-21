@@ -6,7 +6,9 @@
   --blue: #2f7bff;
   --ok: #7dffb0;
   --err: #ff6b6b;
-  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sakura: #ff9fc0;
+  --jp: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --mono: "Geist Mono", "Noto Sans JP", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--mono); font-size: 14px; }
@@ -41,7 +43,7 @@ main { flex: 1; width: 100%; max-width: 920px; margin: 0 auto; padding: 24px 20p
 .foot { text-align: center; color: var(--dim); font-size: 11px; padding: 0 20px 24px; }
 
 /* mascot */
-.mascot { width: 132px; height: 132px; margin: 0 auto; image-rendering: pixelated; display: block; }
+.mascot { width: 144px; height: 135px; margin: 0 auto; image-rendering: pixelated; display: block; }
 .mascot .eye { transform-origin: center; transform-box: fill-box; animation: blink 4.5s infinite; }
 @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 .mascot-wrap { text-align: center; margin: 18px 0 6px; }
@@ -104,3 +106,18 @@ main { flex: 1; width: 100%; max-width: 920px; margin: 0 auto; padding: 24px 20p
   .logo { font-size: 24px; }
   .drop strong { font-size: 18px; }
 }
+
+/* Japanese layer */
+.jp { font-family: var(--jp); letter-spacing: .08em; }
+.logo { position: relative; }
+.logo small { font-family: var(--jp); letter-spacing: .6em; }
+.hanko { position: absolute; left: -38px; top: -2px; width: 28px; height: 28px; display: grid; place-items: center; background: #e8362f; color: #fff;
+  font-family: var(--jp); font-size: 17px; font-weight: 700; text-shadow: none; transform: rotate(-6deg); border-radius: 3px; box-shadow: 0 0 0 1px #000 inset, 0 0 12px rgba(232,54,47,.45); }
+.tabs a small { display: block; font-family: var(--jp); font-size: 10px; letter-spacing: .12em; margin-top: 2px; text-transform: none; opacity: .75; text-align: center; }
+.tool-title small, .home-sub, .card em, .drop em { font-family: var(--jp); }
+.tool-title small { display: block; margin-top: 4px; font-size: 13px; letter-spacing: .3em; color: var(--sakura); text-transform: none; }
+.home-sub { text-align: center; color: var(--sakura); font-size: 13px; letter-spacing: .25em; margin: 0 0 4px; }
+.card em { font-style: normal; display: block; color: var(--sakura); font-size: 12px; letter-spacing: .15em; margin: -2px 0 8px; }
+.drop em { display: block; font-style: normal; margin-top: 6px; color: var(--sakura); font-size: 12px; letter-spacing: .3em; }
+.foot .jp { display: inline-block; margin-top: 4px; }
+@media (max-width: 640px) { .hanko { display: none; } }

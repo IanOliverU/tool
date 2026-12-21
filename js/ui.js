@@ -69,27 +69,41 @@ export const sfx = {
   fail: () => blip([220, 160], 0.14, 'sawtooth'),
 };
 
-/* ---------- mascot ---------- */
+/* ---------- mascot: "Bagsy", a little kit bag ---------- */
+const BAG = [
+  '............r...',
+  '......hhhh..r...',
+  '.....h....h.w...',
+  '.....h....h.w...',
+  '..rrrrrzzrrrrr..',
+  '.lzzzzzzzzzzzzs.',
+  '.lbbbbbbbbbbqbs.',
+  '.lbbbbbbbbbbbbs.',
+  '.lbbbbbbbbbbbbs.',
+  '.lbbbbbbbbbbbbs.',
+  '.lbbbbbbbbbbbbs.',
+  '.lbbbbbbbbbbbbs.',
+  '.lbbbbbbbbbbbbs.',
+  '..ssssssssssss..',
+  '..ff........ff..',
+];
+const COLORS = { b: '#2f7bff', l: '#6fa8ff', s: '#1d4fb8', z: '#f2f2f2', h: '#ffb347', q: '#ffb347', r: '#ff5f57', w: '#9aa0a6', f: '#0e2a66' };
 const MOUTHS = {
-  idle: [[6, 10], [7, 10], [8, 10]],
-  work: [[7, 10], [7, 11], [8, 10], [8, 11]],
-  happy: [[5, 10], [6, 11], [7, 11], [8, 11], [9, 10]],
-  error: [[5, 11], [6, 10], [7, 10], [8, 10], [9, 11]],
+  idle: [[6, 11], [7, 11], [8, 11], [9, 11]],
+  work: [[7, 11], [8, 11], [7, 12], [8, 12]],
+  happy: [[5, 11], [6, 12], [7, 12], [8, 12], [9, 12], [10, 11]],
+  error: [[5, 12], [6, 11], [7, 11], [8, 11], [9, 11], [10, 12]],
 };
 
 export function mascotSVG(mood = 'idle') {
-  const N = 15;
   let px = '';
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const dx = x - 7, dy = y - 7;
-      if (dx * dx + dy * dy <= 7.3 * 7.3) px += `<rect x="${x}" y="${y}" width="1" height="1" fill="${y < 5 && dx < 0 && dx * dx + dy * dy > 30 ? '#5b9bff' : '#2f7bff'}"/>`;
-    }
-  }
-  const eye = (x) => `<g class="eye"><rect x="${x}" y="6" width="2" height="3" fill="#000"/><rect x="${x}" y="6" width="1" height="1" fill="#fff"/></g>`;
-  const cheeks = '<rect x="3" y="9" width="2" height="1" fill="#ff5f8a"/><rect x="10" y="9" width="2" height="1" fill="#ff5f8a"/>';
+  BAG.forEach((row, y) => [...row].forEach((c, x) => {
+    if (COLORS[c]) px += `<rect x="${x}" y="${y}" width="1" height="1" fill="${COLORS[c]}"/>`;
+  }));
+  const eye = (x) => `<g class="eye"><rect x="${x}" y="7" width="2" height="3" fill="#000"/><rect x="${x}" y="7" width="1" height="1" fill="#fff"/></g>`;
+  const cheeks = '<rect x="2" y="10" width="2" height="1" fill="#ff7fa3"/><rect x="12" y="10" width="2" height="1" fill="#ff7fa3"/>';
   const mouth = MOUTHS[mood].map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="1" fill="#000"/>`).join('');
-  return `<svg class="mascot" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="Kitbag mascot">${px}${eye(4)}${eye(9)}${cheeks}${mouth}</svg>`;
+  return `<svg class="mascot" viewBox="0 0 16 15" shape-rendering="crispEdges" role="img" aria-label="Bagsy, the Kitbag mascot">${px}${eye(4)}${eye(10)}${cheeks}${mouth}</svg>`;
 }
 
 /* ---------- generic tool view ---------- */
@@ -108,6 +122,7 @@ export function createTool(cfg) {
   const drop = el('label', { class: 'drop' },
     el('strong', { html: cfg.dropTitle || 'Drag &amp; Drop<br>Files' }),
     el('span', {}, cfg.dropHint || 'or click to browse'),
+    el('em', {}, 'ドラッグ＆ドロップ'),
     input);
   const optsBox = el('div', { class: 'opts' });
   const queue = el('ul', { class: 'queue' });
@@ -117,7 +132,7 @@ export function createTool(cfg) {
   const actions = el('div', { class: 'actions' }, cfg.auto ? null : goBtn, allBtn, clearBtn);
 
   root.append(
-    el('h1', { class: 'tool-title' }, cfg.title),
+    el('h1', { class: 'tool-title' }, cfg.title, cfg.jp ? el('small', { class: 'jp' }, cfg.jp) : null),
     mascotWrap, mood, drop, optsBox, actions, queue,
     cfg.note ? el('p', { class: 'note', html: cfg.note }) : null,
   );
