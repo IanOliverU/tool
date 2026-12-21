@@ -1,4 +1,4 @@
-// Shared UI: mascot, sound, and the generic "drop files → options → queue" tool view.
+// Shared UI: sound, and the generic "drop files → options → queue" tool view.
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -69,43 +69,6 @@ export const sfx = {
   fail: () => blip([220, 160], 0.14, 'sawtooth'),
 };
 
-/* ---------- mascot: "Bagsy", a little kit bag ---------- */
-const BAG = [
-  '............r...',
-  '......hhhh..r...',
-  '.....h....h.w...',
-  '.....h....h.w...',
-  '..rrrrrzzrrrrr..',
-  '.lzzzzzzzzzzzzs.',
-  '.lbbbbbbbbbbqbs.',
-  '.lbbbbbbbbbbbbs.',
-  '.lbbbbbbbbbbbbs.',
-  '.lbbbbbbbbbbbbs.',
-  '.lbbbbbbbbbbbbs.',
-  '.lbbbbbbbbbbbbs.',
-  '.lbbbbbbbbbbbbs.',
-  '..ssssssssssss..',
-  '..ff........ff..',
-];
-const COLORS = { b: '#2f7bff', l: '#6fa8ff', s: '#1d4fb8', z: '#f2f2f2', h: '#ffb347', q: '#ffb347', r: '#ff5f57', w: '#9aa0a6', f: '#0e2a66' };
-const MOUTHS = {
-  idle: [[6, 11], [7, 11], [8, 11], [9, 11]],
-  work: [[7, 11], [8, 11], [7, 12], [8, 12]],
-  happy: [[5, 11], [6, 12], [7, 12], [8, 12], [9, 12], [10, 11]],
-  error: [[5, 12], [6, 11], [7, 11], [8, 11], [9, 11], [10, 12]],
-};
-
-export function mascotSVG(mood = 'idle') {
-  let px = '';
-  BAG.forEach((row, y) => [...row].forEach((c, x) => {
-    if (COLORS[c]) px += `<rect x="${x}" y="${y}" width="1" height="1" fill="${COLORS[c]}"/>`;
-  }));
-  const eye = (x) => `<g class="eye"><rect x="${x}" y="7" width="2" height="3" fill="#000"/><rect x="${x}" y="7" width="1" height="1" fill="#fff"/></g>`;
-  const cheeks = '<rect x="2" y="10" width="2" height="1" fill="#ff7fa3"/><rect x="12" y="10" width="2" height="1" fill="#ff7fa3"/>';
-  const mouth = MOUTHS[mood].map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="1" fill="#000"/>`).join('');
-  return `<svg class="mascot" viewBox="0 0 16 15" shape-rendering="crispEdges" role="img" aria-label="Bagsy, the Kitbag mascot">${px}${eye(4)}${eye(10)}${cheeks}${mouth}</svg>`;
-}
-
 /* ---------- generic tool view ---------- */
 /**
  * cfg: {
@@ -116,7 +79,6 @@ export function mascotSVG(mood = 'idle') {
  */
 export function createTool(cfg) {
   const root = el('section');
-  const mascotWrap = el('div', { class: 'mascot-wrap', html: mascotSVG('idle') });
   const mood = el('p', { class: 'mood' }, cfg.idleText || 'drop something in');
   const input = el('input', { type: 'file', accept: cfg.accept, multiple: true });
   const drop = el('label', { class: 'drop' },
@@ -133,13 +95,11 @@ export function createTool(cfg) {
 
   root.append(
     el('h1', { class: 'tool-title' }, cfg.title, cfg.jp ? el('small', { class: 'jp' }, cfg.jp) : null),
-    mascotWrap, mood, drop, optsBox, actions, queue,
+    mood, drop, optsBox, actions, queue,
     cfg.note ? el('p', { class: 'note', html: cfg.note }) : null,
   );
 
   const setMood = (m, text) => {
-    mascotWrap.className = 'mascot-wrap ' + (m === 'work' ? 'work' : m === 'happy' ? 'happy' : '');
-    mascotWrap.innerHTML = mascotSVG(m);
     mood.textContent = text;
   };
 

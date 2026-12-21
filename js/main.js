@@ -1,4 +1,4 @@
-import { $, el, createTool, mascotSVG, sound, setSound } from './ui.js';
+import { $, el, createTool, sound, setSound } from './ui.js';
 
 const TOOLS = [
   { id: 'bgremove', name: 'BG Remover', jp: '背景除去', blurb: 'Cut the background out of any picture with an on-device AI model. Transparent PNG in seconds.', load: () => import('./bgremove.js').then((m) => m.tool) },
@@ -43,7 +43,6 @@ function home() {
   document.title = 'Kitbag — background remover, image, audio & video converters';
   if (room) { say(...WELCOME); return; }
   view.append(
-    el('div', { class: 'mascot-wrap', html: mascotSVG('idle') }),
     el('p', { class: 'home-sub jp' }, 'ひとつの袋、いろんな道具。'),
     el('h1', { class: 'home-title' }, 'One bag, every little tool.'),
     el('p', { class: 'mood' }, 'private by design — files are processed on your device'),

@@ -2,14 +2,13 @@
 // The scene is modelled in Blender (tools/build_shop.py) and loaded from assets/shop.glb;
 // this file lights it, animates the named parts and makes each gadget a clickable tool station.
 import * as T from '../vendor/three.js';
-import { mascotSVG } from './ui.js';
 
 const STATIONS = [
-  { id: 'bgremove', jp: '背景除去', en: 'BG REMOVER', neon: 0xff4fa0 },
-  { id: 'image', jp: '画像変換', en: 'IMAGE', neon: 0x41e6ff },
-  { id: 'mp3', jp: '音声変換', en: 'MP3', neon: 0xffd23f },
-  { id: 'flac', jp: '高音質変換', en: 'FLAC', neon: 0x7dffb0 },
-  { id: 'video', jp: '動画変換', en: 'VIDEO', neon: 0xb98cff },
+  { id: 'bgremove', jp: '背景除去', en: 'BG REMOVER', neon: 0xf1e3c2 },
+  { id: 'image', jp: '画像変換', en: 'IMAGE', neon: 0xf1e3c2 },
+  { id: 'mp3', jp: '音声変換', en: 'MP3', neon: 0xf1e3c2 },
+  { id: 'flac', jp: '高音質変換', en: 'FLAC', neon: 0xf1e3c2 },
+  { id: 'video', jp: '動画変換', en: 'VIDEO', neon: 0xf1e3c2 },
 ];
 
 const hexCss = (h) => '#' + h.toString(16).padStart(6, '0');
@@ -27,19 +26,12 @@ function canvasTex(w, h, draw) {
 
 const neonTex = (jp, en, hex, w = 512, h = 128) => canvasTex(w, h, (g) => {
   const css = hexCss(hex);
-  g.fillStyle = '#07040c'; g.fillRect(0, 0, w, h);
-  g.strokeStyle = css; g.shadowColor = css; g.shadowBlur = 18; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = '#100d0a'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = css; g.shadowColor = css; g.shadowBlur = 4; g.lineWidth = 3; g.strokeRect(10, 10, w - 20, h - 20);
   g.fillStyle = css; g.textAlign = 'center';
   g.font = `700 ${h * 0.4}px "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif`; g.fillText(jp, w / 2, h * 0.52);
   g.font = `500 ${h * 0.19}px "Geist Mono", monospace`; g.fillText(en, w / 2, h * 0.82);
 });
-
-function svgImage(mood) {
-  const svg = mascotSVG(mood).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="225" ');
-  const img = new Image();
-  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  return img;
-}
 
 export async function createRoom(canvas, { onPick, onHover } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -47,21 +39,22 @@ export async function createRoom(canvas, { onPick, onHover } = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.92;
   renderer.outputColorSpace = T.SRGBColorSpace;
 
   const scene = new T.Scene();
-  scene.background = new T.Color(0x120a10);
-  scene.fog = new T.FogExp2(0x4a2236, 0.05);
+  scene.background = new T.Color(0x1a0b06);
+  scene.fog = new T.FogExp2(0x4a2410, 0.08); // warm evening air toward the back
 
   // soft reflections for the metal parts
   const pmrem = new T.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new T.RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.28;
+  scene.environmentIntensity = 0.08;
 
-  const camera = new T.PerspectiveCamera(52, 1, 0.1, 60);
-  const camBase = new T.Vector3(1.9, 1.75, 5.4);
-  const look = new T.Vector3(-2.6, 1.0, -2.2);
+  // close to the first counter, looking down the row so the gadgets fill the frame
+  const camera = new T.PerspectiveCamera(50, 1, 0.1, 60);
+  const camBase = new T.Vector3(-0.75, 1.75, 4.55);
+  const look = new T.Vector3(-3.45, 1.66, 0.85);
   camera.position.copy(camBase);
 
   /* ---- load the modelled shop ---- */
@@ -71,9 +64,6 @@ export async function createRoom(canvas, { onPick, onHover } = {}) {
   const shop = gltf.scene;
   scene.add(shop);
   const byName = (n) => shop.getObjectByName(n);
-
-  const crtFrames = {};
-  ['idle', 'work', 'happy'].forEach((m) => { crtFrames[m] = svgImage(m); });
 
   const stations = [];
   const picks = [];
@@ -96,7 +86,7 @@ export async function createRoom(canvas, { onPick, onHover } = {}) {
     } else if (sg) {
       const st = STATIONS.find((s) => s.id === sg[1]);
       o.material = new T.MeshBasicMaterial({
-        map: st ? neonTex(st.jp, st.en, st.neon) : neonTex('秋葉原 電気街', 'AKIHABARA · KITBAG DENKI', 0xff4fa0, 1024, 256),
+        map: st ? neonTex(st.jp, st.en, st.neon) : neonTex('秋葉原 電気街', 'AKIHABARA · KITBAG DENKI', 0xf1e3c2, 1024, 256),
         toneMapped: false,
       });
     } else if (/^neon_/.test(mat.name)) {
@@ -114,8 +104,8 @@ export async function createRoom(canvas, { onPick, onHover } = {}) {
     grp.traverse((o) => { if (o.isMesh) { picks.push(o); o.userData.stationId = st.id; if (o.userData.screen) screens.push(o.userData.screen); } });
     const rec = { ...st, grp, screens, frame: 'idle', hover: 0, x0: grp.position.x, neonMat: neonMats[st.id] };
     stations.push(rec);
-    const nl = new T.PointLight(st.neon, 1.5, 3.6, 1.6);
-    nl.position.set(-3.0, 2.2, grp.position.z);
+    const nl = new T.PointLight(st.neon, 0.08, 2.6, 1.6);
+    nl.position.set(-2.6, 2.22, grp.position.z);
     scene.add(nl);
     rec.nl = nl;
     // animated parts
@@ -127,45 +117,63 @@ export async function createRoom(canvas, { onPick, onHover } = {}) {
     rec.frame = mood;
     for (const s of rec.screens) {
       const g = s.cv.getContext('2d');
-      g.fillStyle = '#02060f'; g.fillRect(0, 0, 256, 192);
-      const img = crtFrames[mood];
-      if (img.complete) g.drawImage(img, 8, 0, 240, 180);
+      g.fillStyle = '#17120d'; g.fillRect(0, 0, 256, 192);
+      // the screen names the machine and tells you what a click does
+      g.fillStyle = '#f1e3c2'; g.textAlign = 'center';
+      g.font = `700 ${rec.jp.length > 4 ? 40 : 48}px "Noto Sans JP", "Yu Gothic", sans-serif`; g.fillText(rec.jp, 128, 92);
+      g.font = '500 20px "Geist Mono", monospace'; g.fillText(mood === 'happy' ? '▶ CLICK' : mood === 'work' ? 'READY_' : 'READY', 128, 140);
       g.fillStyle = 'rgba(0,0,0,.28)';
       for (let y = 0; y < 192; y += 3) g.fillRect(0, y, 256, 1);
       s.tex.needsUpdate = true;
     }
   }
-  const initFrames = () => stations.forEach((s) => drawCRT(s, 'idle'));
-  Promise.all(Object.values(crtFrames).map((i) => i.decode().catch(() => {}))).then(initFrames);
-  initFrames();
+  stations.forEach((s) => drawCRT(s, 'idle'));
 
   /* ---- light ---- */
-  scene.add(new T.AmbientLight(0xffb27a, 0.35));
-  scene.add(new T.HemisphereLight(0xffcf9a, 0x2a1630, 0.5));
+  // one strong warm key, a faint cool fill, and deep shadow everywhere else
+  scene.add(new T.HemisphereLight(0xc9a98a, 0x140c08, 0.14));
   // afternoon sun through the blinds (the slats in the model cast the stripes)
-  const sun = new T.SpotLight(0xffa860, 190, 30, 0.62, 0.35, 1.0);
-  sun.position.set(8.5, 3.3, 0.5);
-  sun.target.position.set(-3.4, 0.6, -1.6);
+  const sun = new T.SpotLight(0xff8a35, 85, 20, 0.62, 0.7, 1.0);
+  sun.position.set(2.4, 3.5, 2.6);
+  // the window blind, projected by the light itself so the stripes always land on the machines
+  sun.map = new T.CanvasTexture((() => {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512);
+    g.filter = 'blur(3px)'; g.fillStyle = '#0c0705';
+    for (let y = -512; y < 512; y += 84) { g.save(); g.translate(0, y); g.transform(1, 0.22, 0, 1, 0, 0); g.fillRect(-20, 0, 552, 40); g.restore(); }
+    return c;
+  })());
+  sun.target.position.set(-3.2, 1.1, -0.9);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
-  const lampLight = new T.PointLight(0xff9a50, 7, 9, 1.6); lampLight.position.set(2.6, 3.1, -2.2); scene.add(lampLight);
-  const farLight = new T.PointLight(0xff4fa0, 6, 14); farLight.position.set(0, 2.6, -11); scene.add(farLight);
-  const cyanLight = new T.PointLight(0x41e6ff, 3, 9); cyanLight.position.set(-2, 2.8, -4.5); scene.add(cyanLight);
+  const lampLight = new T.PointLight(0xff9a50, 2.5, 7, 1.6); lampLight.position.set(2.6, 3.1, -2.2); scene.add(lampLight);
+  const farLight = new T.PointLight(0xff8a45, 5, 10); farLight.position.set(-1, 2.6, -4.6); scene.add(farLight);
+  const cyanLight = new T.PointLight(0x8a7a6a, 0.8, 8); cyanLight.position.set(-2, 2.8, -4.5); scene.add(cyanLight);
+  // warm light inside every gadget bay, plus a low orange wash across the machine fronts
+  for (const s of stations) {
+    const bay = new T.PointLight(0xffc890, 0.22, 1.9, 1.4);
+    bay.position.set(-3.0, 1.5, s.grp.position.z);
+    scene.add(bay);
+  }
+  const wash = new T.DirectionalLight(0xff8a45, 0.3);
+  wash.position.set(3, 1.5, 2);
+  scene.add(wash);
   const tubeMat = (() => { let m = null; shop.traverse((o) => { if (o.isMesh && o.material.name === 'tube') m = o.material; }); return m; })();
 
   /* ---- dust in the beams ---- */
-  const N = 260;
+  const N = 110;
   const pos = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) { pos[i * 3] = -3 + Math.random() * 7; pos[i * 3 + 1] = Math.random() * 3.6; pos[i * 3 + 2] = 5 - Math.random() * 14; }
+  for (let i = 0; i < N; i++) { pos[i * 3] = -3 + Math.random() * 7; pos[i * 3 + 1] = Math.random() * 3.6; pos[i * 3 + 2] = 4 - Math.random() * 9; }
   const dustGeo = new T.BufferGeometry(); dustGeo.setAttribute('position', new T.BufferAttribute(pos, 3));
-  scene.add(new T.Points(dustGeo, new T.PointsMaterial({ color: 0xffd6a0, size: 0.025, transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false })));
+  scene.add(new T.Points(dustGeo, new T.PointsMaterial({ color: 0xffd6a0, size: 0.016, transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false })));
 
   /* ---- post: bloom makes the neon glow ---- */
   let composer = null;
   try {
     composer = new T.EffectComposer(renderer);
     composer.addPass(new T.RenderPass(scene, camera));
-    composer.addPass(new T.UnrealBloomPass(new T.Vector2(innerWidth, innerHeight), 0.55, 0.6, 0.92));
+    composer.addPass(new T.UnrealBloomPass(new T.Vector2(innerWidth, innerHeight), 0.32, 0.45, 0.92));
     composer.addPass(new T.OutputPass());
   } catch (e) { console.warn('postprocessing unavailable', e); composer = null; }
 
@@ -207,7 +215,8 @@ export async function createRoom(canvas, { onPick, onHover } = {}) {
     renderer.setSize(w, h, false);
     composer?.setSize(w, h);
     camera.aspect = w / h;
-    camBase.z = 5.4 + Math.max(0, 1.5 - camera.aspect) * 2.5;
+    // narrow windows widen the lens (moving back would put the camera behind the front wall)
+    camera.fov = Math.min(80, Math.max(50, 2 * T.MathUtils.radToDeg(Math.atan(0.62 / camera.aspect))));
     camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize);
@@ -235,8 +244,8 @@ export async function createRoom(canvas, { onPick, onHover } = {}) {
     } else if (id === 'video') {
       if ((a = A('video_led'))) a.o.visible = h > 0.5 || Math.sin(t * 3) > 0;
     }
-    if (s.neonMat) s.neonMat.emissiveIntensity = 6 + h * 8;
-    s.nl.intensity = 1.5 + h * 4;
+    if (s.neonMat) s.neonMat.emissiveIntensity = 0.12 + h * 2;
+    s.nl.intensity = 0.08 + h * 1.4;
   }
 
   const clock = new T.Clock();
@@ -248,8 +257,8 @@ export async function createRoom(canvas, { onPick, onHover } = {}) {
     const t = clock.elapsedTime;
     par.x += (mouse.x - par.x) * 0.04; par.y += (mouse.y - par.y) * 0.04;
     const f = focused ? 0.35 : 1;
-    camera.position.set(camBase.x + par.x * 0.45 * f + Math.sin(t * 0.3) * 0.03, camBase.y + par.y * 0.15 * f + Math.sin(t * 0.5) * 0.02, camBase.z);
-    camera.lookAt(look.x + par.x * 0.6 * f, look.y + par.y * 0.2 * f, look.z);
+    camera.position.set(camBase.x + par.x * 0.2 * f + Math.sin(t * 0.3) * 0.03, camBase.y + par.y * 0.08 * f + Math.sin(t * 0.5) * 0.02, camBase.z);
+    camera.lookAt(look.x + par.x * 0.25 * f, look.y + par.y * 0.1 * f, look.z);
 
     for (const s of stations) {
       const want = s === hovered || s.id === focused ? 1 : 0;
@@ -258,8 +267,8 @@ export async function createRoom(canvas, { onPick, onHover } = {}) {
       const mood = s.hover > 0.5 ? 'happy' : (t + s.id.length * 1.7) % 6 < 0.25 ? 'work' : 'idle';
       if (mood !== s.frame) drawCRT(s, mood);
     }
-    if (tubeMat) tubeMat.emissiveIntensity = 5 * (0.9 + 0.1 * (Math.sin(t * 40) * (Math.sin(t * 0.7) > 0.96 ? 1 : 0.1)));
-    lampLight.intensity = 7 + Math.sin(t * 2.1) * 0.4;
+    if (tubeMat) tubeMat.emissiveIntensity = 0.7 * (0.9 + 0.1 * (Math.sin(t * 40) * (Math.sin(t * 0.7) > 0.96 ? 1 : 0.1)));
+    lampLight.intensity = 2.5 + Math.sin(t * 2.1) * 0.2;
     const p = dustGeo.attributes.position.array;
     for (let i = 0; i < N; i++) { p[i * 3 + 1] += Math.sin(t + i) * 0.0006 + 0.0007; p[i * 3] += Math.cos(t * 0.5 + i) * 0.0005; if (p[i * 3 + 1] > 3.7) p[i * 3 + 1] = 0; }
     dustGeo.attributes.position.needsUpdate = true;

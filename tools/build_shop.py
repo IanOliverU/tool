@@ -1,6 +1,7 @@
 """Builds the Kitbag Akihabara shop in Blender (headless) and exports a GLB.
 
-    TEX=<textures dir> OUT=<out.glb> python tools/build_shop.py      (needs `pip install bpy`)
+    TEX=<textures dir> OUT=assets/shop.glb blender --background --factory-startup --python tools/build_shop.py
+    (or `python tools/build_shop.py` with `pip install bpy`; the export is already Draco + WebP compressed)
 
 Axes: Blender Z-up. The shop runs along +Y; the five counters stand against the left wall (x = -3.6)
 and face +X. Three.js sees (x, z, -y). Animated parts are separate named nodes (<tool>_reel_a, ...).
@@ -61,8 +62,13 @@ def M(name, tex=None, color=(0.8, 0.8, 0.8), rough=0.5, metal=0.0, normal=True, 
     return m
 
 
+MUTE = 0.82  # how far every paint colour is pulled toward its own grey, for a quiet, minimal palette
+
+
 def hexc(h):
-    return (((h >> 16) & 255) / 255) ** 2.2, (((h >> 8) & 255) / 255) ** 2.2, ((h & 255) / 255) ** 2.2
+    rgb = ((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255
+    grey = 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2]
+    return tuple((c + (grey * k - c) * MUTE) ** 2.2 for c, k in zip(rgb, (1.05, 1.0, 0.92)))
 
 
 # shared materials
@@ -235,191 +241,359 @@ def feet(prefix, g, sx, sy, z=TOP):
         cyl(f'{prefix}_foot{i}', 0.025, 0.02, (a * (sx / 2 - 0.06), b * (sy / 2 - 0.06), z + 0.01), RUBBER(), g, seg=12)
 
 
-def counter(sid, neon, g):
-    box(f'{sid}_carcass', (1.5, 1.6, 0.8), (0, 0, 0.4), WOOD_D(), g, bevel=0.01, tile=0.8)
-    box(f'{sid}_top', (1.58, 1.68, 0.05), (0, 0, 0.845), WOOD_L(), g, bevel=0.012, seg=3, tile=0.8)
-    box(f'{sid}_kick', (1.46, 1.56, 0.07), (0.01, 0, 0.04), RUBBER(), g, bevel=0.005)
-    for k, yy in enumerate((-0.4, 0.4)):
-        box(f'{sid}_door{k}', (0.025, 0.74, 0.62), (0.755, yy, 0.42), WOOD_L(), g, bevel=0.012, seg=2, tile=0.8)
-        box(f'{sid}_pull{k}', (0.03, 0.14, 0.022), (0.785, yy, 0.67), METAL(), g, bevel=0.006)
-    box(f'{sid}_neonstrip', (0.02, 1.54, 0.024), (0.8, 0, 0.81), M('neon_' + sid, color=(0.02, 0.02, 0.02), emit=hexc(neon), emit_k=6.0), g, bevel=0.004)
+# ---- detail helpers
+def rbox(name, size, loc, mat, parent=None, r=0.05, edge=0.012, rot=(0, 0, 0), tile=0.6):
+    """Moulded-plastic box: big radius on the upright corners, small one on the top and bottom rims."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co.x *= size[0]; v.co.y *= size[1]; v.co.z *= size[2]
+    up = [e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) > size[2] * 0.5]
+    bmesh.ops.bevel(bm, geom=up, offset=min(r, min(size[0], size[1]) / 2.2), segments=6, affect='EDGES', profile=0.5)
+    if edge > 0:
+        bm.normal_update()
+        rim = [e for e in bm.edges if len(e.link_faces) == 2 and any(abs(f.normal.z) > 0.9 for f in e.link_faces)
+               and not all(abs(f.normal.z) > 0.9 for f in e.link_faces)]
+        bmesh.ops.bevel(bm, geom=rim, offset=min(edge, size[2] / 2.6), segments=3, affect='EDGES', profile=0.5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    _finish(bm, tile, sharp=50)
+    return _obj(name, bm, mat, parent, loc, rot)
+
+
+FACE = {'+x': (0, 0, 0), '-y': (0, 0, -math.pi / 2), '+z': (0, -math.pi / 2, 0)}
+
+
+def label(name, tex, w, h, loc, parent, face='+x'):
+    return quad(name, w, h, loc, M(tex, tex, rough=0.45, normal=False), parent, rot=FACE[face])
+
+
+def knob(name, r, loc, parent, axis='x', mat=None, mark=True):
+    """Knurled dial on the front (+X) face."""
+    mat = mat or METAL()
+    x, y, z = loc
+    cyl(name + '_skirt', r * 1.25, 0.008, (x, y, z), PL_BLACK(), parent, axis=axis, seg=32, bevel=0.002)
+    cyl(name, r, 0.04, (x + 0.022, y, z), mat, parent, axis=axis, seg=32, bevel=0.006)
+    for i in range(20):
+        a = i * math.pi / 10
+        box(f'{name}_rib{i}', (0.032, 0.006, 0.006), (x + 0.02, y + r * math.cos(a), z + r * math.sin(a)), mat, parent, bevel=0, rot=(a, 0, 0))
+    if mark:
+        box(name + '_mark', (0.004, 0.007, r * 0.75), (x + 0.044, y, z + r * 0.45), solid('mark_white', 0xf4f0e6, 0.4), parent, bevel=0)
+
+
+def button(name, r, loc, mat, parent, axis='x'):
+    x, y, z = loc
+    off = (0.006, 0, 0) if axis == 'x' else (0, 0, 0.006)
+    cyl(name + '_ring', r * 1.3, 0.006, (x, y, z), METAL_D(), parent, axis=axis, seg=24, bevel=0.0015)
+    cyl(name, r, 0.018, (x + off[0], y, z + off[2]), mat, parent, axis=axis, seg=24, bevel=0.005)
+
+
+def screw(name, loc, parent):
+    cyl(name, 0.011, 0.006, loc, METAL(), parent, axis='x', seg=12, bevel=0.002)
+
+
+SEAM = lambda: solid('seam_dark', 0x0b0a0a, 0.9)
 
 
 def build_bgremove(g):
+    """Tabletop copier: two paper cassettes, open scanner lid, slanted control panel."""
     sid = 'bgremove'
     z0 = TOP
-    box(sid + '_cab', (1.2, 1.3, 0.34), (0, 0, z0 + 0.17), PL_GREY(), g, bevel=0.016, seg=3)
-    box(sid + '_deck', (1.2, 1.3, 0.1), (0, 0, z0 + 0.39), PL_CREAM(), g, bevel=0.012, seg=3)
-    box(sid + '_platen_frame', (1.02, 1.1, 0.012), (-0.02, 0, z0 + 0.445), METAL_D(), g, bevel=0.002)
-    box(sid + '_platen', (0.96, 1.04, 0.006), (-0.02, 0, z0 + 0.452), GLASS(), g, bevel=0.001)
-    for i in range(6):  # ruler ticks
-        box(f'{sid}_tick{i}', (0.012, 0.012, 0.004), (0.44, -0.5 + i * 0.2, z0 + 0.456), PL_BLACK(), g, bevel=0)
-    lid = empty(sid + '_lid', (-0.6, 0, z0 + 0.46), g)
-    box(sid + '_lidbody', (1.2, 1.3, 0.07), (0.6, 0, 0.04), PL_CREAM(), lid, bevel=0.018, seg=3)
-    box(sid + '_lidpad', (1.1, 1.2, 0.01), (0.6, 0, -0.002), M('white_rubber', color=(0.7, 0.7, 0.68), rough=0.85), lid, bevel=0.002)
-    for yy in (-0.45, 0.45):
-        cyl(f'{sid}_hinge{yy}', 0.02, 0.1, (0.0, yy, 0.0), METAL_D(), g.children[0].parent if False else lid, axis='y', seg=14)
-    bar = empty(sid + '_bar', (0, 0, z0 + 0.442), g)
-    box(sid + '_barbody', (0.05, 1.0, 0.012), (0, 0, 0), METAL(), bar, bevel=0.002)
-    box(sid + '_barlight', (0.012, 0.98, 0.006), (0.0, 0, 0.008), glow('scan_light', 0x7dffb0, 8), bar, bevel=0.001)
-    # control panel
-    pan = box(sid + '_panel', (0.26, 1.0, 0.03), (0.52, 0, z0 + 0.5), PL_GREY(), g, bevel=0.008, rot=(0, -0.38, 0))
-    box(sid + '_lcdbezel', (0.012, 0.34, 0.12), (0.014, -0.28, 0.0), PL_BLACK(), pan, bevel=0.003)
-    box(sid + '_lcd', (0.004, 0.3, 0.09), (0.02, -0.28, 0.0), glow('lcd_green', 0x9cff7a, 2.2), pan, bevel=0.0)
-    cols = [0x40d060, 0xe8362f, 0xf0b030, 0xe8e0d0]
-    for i in range(8):
-        cyl(f'{sid}_btn{i}', 0.028, 0.018, (0.02, -0.02 + (i % 4) * 0.11, 0.05 - (i // 4) * 0.1) if False else (0.02, 0.05 + (i % 4) * 0.1, 0.05 - (i // 4) * 0.1), solid(f'btn{i%4}', cols[i % 4], 0.35), pan, axis='x', seg=16, bevel=0.003)
-    cyl(sid + '_dial', 0.04, 0.03, (0.022, 0.43, 0.0), METAL(), pan, axis='x', seg=20, bevel=0.004)
-    # trays
-    for k, zz in enumerate((0.1, 0.26)):
-        box(f'{sid}_tray{k}', (0.02, 1.12, 0.14), (0.605, 0, z0 + zz), PL_CREAM(), g, bevel=0.01, seg=2)
-        box(f'{sid}_slot{k}', (0.012, 0.34, 0.022), (0.62, 0, z0 + zz + 0.02), PL_BLACK(), g, bevel=0.004)
-    quad(sid + '_sticker', 0.2, 0.26, (0.612, -0.45, z0 + 0.19), M('sticker_warn', 'sticker_warn', rough=0.6, normal=False), g)
-    for k in range(9):  # side vents
-        for s_ in (-1, 1):
-            box(f'{sid}_vent{k}{s_}', (0.5, 0.012, 0.014), (-0.1, s_ * 0.652, z0 + 0.1 + (k % 5) * 0.045), PL_BLACK(), g, bevel=0.002)
-    feet(sid, g, 1.2, 1.3)
+    rbox(sid + '_base', (1.16, 1.3, 0.16), (-0.02, 0, z0 + 0.1), PL_GREY(), g, r=0.08, edge=0.02)
+    rbox(sid + '_gap', (1.1, 1.24, 0.02), (-0.02, 0, z0 + 0.188), SEAM(), g, r=0.07, edge=0)
+    rbox(sid + '_mid', (1.16, 1.3, 0.14), (-0.02, 0, z0 + 0.268), PL_CREAM(), g, r=0.08, edge=0.018)
+    rbox(sid + '_gap2', (1.1, 1.24, 0.02), (-0.02, 0, z0 + 0.345), SEAM(), g, r=0.07, edge=0)
+    rbox(sid + '_deck', (1.16, 1.3, 0.09), (-0.02, 0, z0 + 0.398), PL_CREAM(), g, r=0.08, edge=0.022)
+    for k, zz in enumerate((0.1, 0.268)):
+        box(f'{sid}_tray{k}', (0.03, 0.96, 0.11), (0.56, 0, z0 + zz), PL_CREAM(), g, bevel=0.012, seg=3)
+        box(f'{sid}_grip{k}', (0.012, 0.34, 0.04), (0.574, 0, z0 + zz + 0.018), SEAM(), g, bevel=0.012, seg=3)
+        box(f'{sid}_lip{k}', (0.02, 0.34, 0.012), (0.576, 0, z0 + zz + 0.042), PL_GREY(), g, bevel=0.004)
+        label(f'{sid}_size{k}', f'label_tray{k}', 0.15, 0.06, (0.577, -0.36, z0 + zz), g)
+    label(sid + '_brand', 'label_copier', 0.34, 0.052, (0.562, 0.3, z0 + 0.398), g)
+    label(sid + '_warn', 'sticker_warn', 0.12, 0.15, (-0.3, -0.651, z0 + 0.268), g, '-y')
+    label(sid + '_howto', 'label_howto', 0.34, 0.1, (0.17, -0.651, z0 + 0.268), g, '-y')
+    for k in range(8):
+        box(f'{sid}_vent{k}', (0.012, 0.012, 0.09), (-0.42 + k * 0.035, -0.651, z0 + 0.1), SEAM(), g, bevel=0.003)
+    # scanner glass in a frame, with the travelling light bar under it
+    box(sid + '_well', (0.86, 1.02, 0.012), (-0.12, 0, z0 + 0.443), PL_BLACK(), g, bevel=0.002)
+    for k, (sx, sy, x, y) in enumerate(((0.05, 1.08, -0.56, 0), (0.05, 1.08, 0.32, 0), (0.93, 0.05, -0.12, -0.535), (0.93, 0.05, -0.12, 0.535))):
+        box(f'{sid}_frame{k}', (sx, sy, 0.022), (x, y, z0 + 0.45), METAL(), g, bevel=0.006)
+    bar = empty(sid + '_bar', (-0.12, 0, z0 + 0.452), g)
+    box(sid + '_barbody', (0.045, 1.0, 0.008), (0, 0, 0), METAL_D(), bar, bevel=0.002)
+    box(sid + '_barlight', (0.022, 0.98, 0.006), (0, 0, 0.006), glow('scan_light', 0x7dffb0, 8), bar, bevel=0.001)
+    box(sid + '_platen', (0.83, 0.99, 0.004), (-0.12, 0, z0 + 0.464), GLASS(), g, bevel=0.001)
+    # lid, propped open on its hinge
+    lid = empty(sid + '_lid', (-0.6, 0, z0 + 0.48), g, rot=(0, -0.17, 0))
+    rbox(sid + '_lidbody', (0.94, 1.24, 0.07), (0.47, 0, 0.045), PL_CREAM(), lid, r=0.07, edge=0.024)
+    box(sid + '_lidpad', (0.86, 1.14, 0.012), (0.47, 0, 0.004), M('white_rubber', color=(0.7, 0.7, 0.68), rough=0.85), lid, bevel=0.003)
+    box(sid + '_lidgrip', (0.03, 0.36, 0.025), (0.945, 0, 0.04), PL_GREY(), lid, bevel=0.008)
+    for k, yy in enumerate((-0.42, 0.42)):
+        cyl(f'{sid}_hinge{k}', 0.028, 0.14, (-0.6, yy, z0 + 0.478), METAL_D(), g, axis='y', seg=18, bevel=0.004)
+    # control panel, tilted up toward the customer
+    pan = empty(sid + '_panel', (0.47, 0, z0 + 0.475), g, rot=(0, 0.3, 0))
+    rbox(sid + '_panbody', (0.24, 1.26, 0.07), (0, 0, 0), PL_GREY(), pan, r=0.04, edge=0.018)
+    box(sid + '_lcdbezel', (0.15, 0.36, 0.014), (-0.005, -0.36, 0.038), PL_BLACK(), pan, bevel=0.005)
+    box(sid + '_lcd', (0.11, 0.31, 0.004), (-0.005, -0.36, 0.046), glow('lcd_green', 0x6fd860, 1.4), pan, bevel=0)
+    for i in range(12):
+        button(f'{sid}_num{i}', 0.016, ((i // 3 - 1.5) * 0.045, -0.08 + (i % 3) * 0.055, 0.04), PL_CREAM(), pan, axis='z')
+    for i, c in enumerate((0xf0b030, 0x2f7bff, 0xe8362f)):
+        button(f'{sid}_fn{i}', 0.022, (-0.04, 0.16 + i * 0.075, 0.04), solid(f'btn{i}', c, 0.3), pan, axis='z')
+    button(sid + '_start', 0.055, (0.02, 0.48, 0.042), solid('start_green', 0x2fbf52, 0.28), pan, axis='z')
+    feet(sid, g, 1.16, 1.3)
 
 
 def build_image(g):
+    """Dye-sub photo printer: paper feed at the back, photo coming out of the front."""
     sid = 'image'
     z0 = TOP
-    box(sid + '_base', (1.1, 1.2, 0.3), (0, 0, z0 + 0.15), PL_CREAM(), g, bevel=0.02, seg=3)
-    box(sid + '_shell', (0.92, 1.1, 0.2), (-0.05, 0, z0 + 0.4), PL_CREAM(), g, bevel=0.06, seg=5)
-    box(sid + '_trim', (1.04, 1.14, 0.016), (0.0, 0, z0 + 0.298), PL_GREY(), g, bevel=0.004)
-    # paper tray (angled) with a stack
-    box(sid + '_tray', (0.4, 0.9, 0.012), (-0.35, 0, z0 + 0.62), PL_GREY(), g, bevel=0.004, rot=(0, 0.55, 0))
-    box(sid + '_stack', (0.3, 0.8, 0.03), (-0.34, 0, z0 + 0.64), M('paper', color=(0.85, 0.85, 0.82), rough=0.8), g, bevel=0.002, rot=(0, 0.55, 0))
-    box(sid + '_slotframe', (0.03, 1.0, 0.05), (0.55, 0, z0 + 0.15), PL_BLACK(), g, bevel=0.008)
-    box(sid + '_slot', (0.036, 0.92, 0.022), (0.553, 0, z0 + 0.15), solid('slot_dark', 0x050505, 0.9), g, bevel=0.002)
-    sheet = empty(sid + '_sheet', (0.62, 0, z0 + 0.15), g)
-    box(sid + '_photo', (0.48, 0.82, 0.006), (0, 0, 0), M('photo_paper', color=(0.92, 0.92, 0.9), rough=0.25), sheet, bevel=0.001)
-    box(sid + '_photoimg', (0.4, 0.68, 0.002), (0, 0, 0.004), M('photo_img', color=hexc(0x4aa3e0), rough=0.3, emit=hexc(0x1b5f9a), emit_k=0.6), sheet, bevel=0)
-    # controls
-    box(sid + '_dispframe', (0.014, 0.26, 0.11), (0.455, -0.32, z0 + 0.42), PL_BLACK(), g, bevel=0.004)
-    box(sid + '_disp', (0.006, 0.22, 0.08), (0.463, -0.32, z0 + 0.42), glow('lcd_cyan', 0x41e6ff, 2.4), g, bevel=0)
-    cyl(sid + '_knob', 0.05, 0.03, (0.46, 0.3, z0 + 0.42), METAL(), g, axis='x', seg=24, bevel=0.005)
-    box(sid + '_knobmark', (0.012, 0.006, 0.04), (0.478, 0.3, z0 + 0.435), solid('mark_red', 0xe8362f, 0.4), g, bevel=0)
-    for i, c in enumerate((0x40d060, 0xf0b030, 0xe8362f, 0x41e6ff, 0xffffff)):
-        box(f'{sid}_led{i}', (0.008, 0.02, 0.012), (0.463, 0.05 + i * 0.045, z0 + 0.49), glow(f'led{i}', c, 5), g, bevel=0)
-    for k in range(7):
-        box(f'{sid}_vent{k}', (0.4, 0.012, 0.012), (-0.05, -0.28 + k * 0.095, z0 + 0.502), PL_GREY(), g, bevel=0.002)
-    quad(sid + '_sticker', 0.2, 0.26, (0.556, 0.42, z0 + 0.15), M('sticker_nopic', 'sticker_nopic', rough=0.6, normal=False), g)
-    feet(sid, g, 1.1, 1.2)
+    rbox(sid + '_base', (1.04, 1.18, 0.14), (-0.02, 0, z0 + 0.09), PL_GREY(), g, r=0.14, edge=0.03)
+    rbox(sid + '_body', (1.04, 1.18, 0.24), (-0.02, 0, z0 + 0.282), PL_CREAM(), g, r=0.14, edge=0.07)
+    rbox(sid + '_band', (1.05, 1.19, 0.02), (-0.02, 0, z0 + 0.165), solid('band_blue', 0x2d4a8a, 0.3), g, r=0.14, edge=0)
+    # feed tray with a stack of paper
+    tray = empty(sid + '_tray', (-0.34, 0, z0 + 0.39), g, rot=(0, -0.32, 0))
+    box(sid + '_trayback', (0.025, 0.8, 0.3), (0, 0, 0.14), PL_GREY(), tray, bevel=0.01, seg=3)
+    box(sid + '_paper', (0.035, 0.7, 0.32), (0.03, 0, 0.16), M('paper', color=(0.85, 0.85, 0.82), rough=0.8), tray, bevel=0.002)
+    for k, yy in enumerate((-0.38, 0.38)):
+        box(f'{sid}_guide{k}', (0.07, 0.025, 0.14), (0.04, yy, 0.07), PL_GREY(), tray, bevel=0.008)
+    # exit mouth and catcher
+    box(sid + '_mouth', (0.02, 0.9, 0.07), (0.497, 0, z0 + 0.235), SEAM(), g, bevel=0.012, seg=3)
+    box(sid + '_lipm', (0.05, 0.94, 0.014), (0.51, 0, z0 + 0.193), PL_GREY(), g, bevel=0.005)
+    sheet = empty(sid + '_sheet', (0.5, 0, z0 + 0.212), g)
+    box(sid + '_photo', (0.36, 0.56, 0.006), (0.04, 0, 0), M('photo_paper', color=(0.92, 0.92, 0.9), rough=0.25), sheet, bevel=0.001)
+    label(sid + '_photoimg', 'photo_fuji', 0.5, 0.32, (0.04, 0, 0.0045), sheet, '+z')
+    # tilted preview screen and controls on top
+    scr = empty(sid + '_screenpod', (0.2, -0.24, z0 + 0.42), g, rot=(0, 0.45, 0))
+    rbox(sid + '_dispframe', (0.26, 0.44, 0.04), (0, 0, 0), PL_BLACK(), scr, r=0.03, edge=0.01)
+    quad(sid + '_disp', 0.36, 0.2, (0, 0, 0.022), M('photo_screen', 'photo_fuji', rough=0.15, normal=False, emit=(0.06, 0.08, 0.12)), scr, rot=FACE['+z'])
+    for i, c in enumerate((0x40d060, 0xf0b030, 0xe8362f)):
+        button(f'{sid}_led{i}', 0.026, (0.3, 0.14 + i * 0.09, z0 + 0.405), solid(f'btn_{i}', c, 0.3), g, axis='z')
+    button(sid + '_knob', 0.05, (0.12, 0.3, z0 + 0.405), METAL(), g, axis='z')
+    label(sid + '_brand', 'label_printer', 0.4, 0.062, (0.502, -0.2, z0 + 0.33), g)
+    label(sid + '_sticker', 'sticker_nopic', 0.11, 0.14, (0.502, 0.34, z0 + 0.31), g)
+    # ink cartridge window on the side
+    box(sid + '_inkframe', (0.42, 0.02, 0.14), (0.04, -0.592, z0 + 0.3), PL_BLACK(), g, bevel=0.008)
+    for i, c in enumerate((0x00b8e8, 0xe8308a, 0xf8d020, 0x1a1a1a)):
+        box(f'{sid}_ink{i}', (0.07, 0.008, 0.1), (-0.1 + i * 0.09, -0.603, z0 + 0.3), solid(f'ink{i}', c, 0.2), g, bevel=0.008)
+    feet(sid, g, 1.04, 1.18)
 
 
 def build_mp3(g):
+    """Cassette deck with wood cheeks, a tape you can see into, VU meters and piano keys."""
     sid = 'mp3'
     z0 = TOP
-    box(sid + '_body', (1.14, 1.3, 0.36), (-0.02, 0, z0 + 0.19), PL_BLACK(), g, bevel=0.014, seg=3)
-    box(sid + '_face', (0.03, 1.36, 0.38), (0.575, 0, z0 + 0.19), METAL(), g, bevel=0.008, seg=2)
-    for s_ in (-1, 1):
-        box(f'{sid}_cheek{s_}', (1.2, 0.07, 0.4), (0, s_ * 0.715, z0 + 0.2), WOOD_D(), g, bevel=0.012, seg=3, tile=0.8)
-    # cassette bay
-    box(sid + '_bay', (0.03, 0.74, 0.22), (0.586, -0.32, z0 + 0.25), PL_BLACK(), g, bevel=0.006)
-    box(sid + '_baywin', (0.006, 0.7, 0.19), (0.603, -0.32, z0 + 0.25), GLASS(), g, bevel=0.001)
-    box(sid + '_cassette', (0.012, 0.6, 0.11), (0.595, -0.32, z0 + 0.25), M('cassette', color=hexc(0xd8d2c2), rough=0.5), g, bevel=0.004)
-    box(sid + '_casslabel', (0.003, 0.4, 0.045), (0.603, -0.32, z0 + 0.275), M('casslabel', color=hexc(0xffd23f), rough=0.6), g, bevel=0)
-    for k, yy in enumerate((-0.43, -0.21)):
-        reel = empty(f'{sid}_reel_{"ab"[k]}', (0.6, yy, z0 + 0.235), g)
-        cyl(f'{sid}_hub{k}', 0.032, 0.01, (0, 0, 0), M('hub_white', color=(0.9, 0.9, 0.9), rough=0.4), reel, axis='x', seg=24)
+    rbox(sid + '_body', (1.1, 1.3, 0.48), (-0.04, 0, z0 + 0.26), PL_BLACK(), g, r=0.03, edge=0.015)
+    box(sid + '_face', (0.035, 1.34, 0.49), (0.52, 0, z0 + 0.262), METAL(), g, bevel=0.01, seg=3)
+    for k, s_ in enumerate((-1, 1)):
+        rbox(f'{sid}_cheek{k}', (1.18, 0.09, 0.52), (-0.02, s_ * 0.715, z0 + 0.27), WOOD_D(), g, r=0.04, edge=0.03, tile=0.8)
+    for k, (yy, zz) in enumerate(((-0.64, 0.05), (0.64, 0.05), (-0.64, 0.475), (0.64, 0.475))):
+        screw(f'{sid}_screw{k}', (0.54, yy, z0 + zz), g)
+    # cassette door
+    box(sid + '_bay', (0.02, 0.66, 0.3), (0.538, -0.28, z0 + 0.305), PL_BLACK(), g, bevel=0.02, seg=3)
+    box(sid + '_cassette', (0.012, 0.54, 0.23), (0.546, -0.28, z0 + 0.305), M('cassette', color=hexc(0xd8d2c2), rough=0.5), g, bevel=0.02, seg=3)
+    label(sid + '_casslabel', 'label_tape', 0.46, 0.066, (0.553, -0.28, z0 + 0.384), g)
+    box(sid + '_tapewin', (0.004, 0.36, 0.1), (0.553, -0.28, z0 + 0.275), SEAM(), g, bevel=0.002)
+    for k, yy in enumerate((-0.39, -0.17)):
+        reel = empty(f'{sid}_reel_{"ab"[k]}', (0.562, yy, z0 + 0.275), g)
+        cyl(f'{sid}_tape{k}', 0.047, 0.004, (-0.004, 0, 0), M('tape_brown', color=hexc(0x4a2a18), rough=0.3), reel, axis='x', seg=32)
+        torus(f'{sid}_hubring{k}', 0.028, 0.007, (0.004, 0, 0), M('hub_white', color=(0.9, 0.9, 0.9), rough=0.4), reel, axis='x', seg=24, rseg=8)
         for t in range(6):
             a = t * math.pi / 3
-            box(f'{sid}_tooth{k}{t}', (0.012, 0.012, 0.016), (0.006, 0.026 * math.cos(a), 0.026 * math.sin(a)), PL_BLACK(), reel, bevel=0, rot=(a, 0, 0))
-        cyl(f'{sid}_tape{k}', 0.05, 0.006, (-0.004, 0, 0), M('tape_brown', color=hexc(0x2a1a10), rough=0.35), reel, axis='x', seg=28)
+            box(f'{sid}_tooth{k}{t}', (0.008, 0.018, 0.008), (0.004, 0.017 * math.cos(a), 0.017 * math.sin(a)), M('hub_white'), reel, bevel=0, rot=(a, 0, 0))
+    box(sid + '_doorglass', (0.006, 0.62, 0.27), (0.578, -0.28, z0 + 0.305), M('door_glass', color=(0.2, 0.25, 0.3), rough=0.03, alpha=0.14), g, bevel=0.002)
+    for k, (sy, sz, y, z) in enumerate(((0.68, 0.022, -0.28, 0.452), (0.68, 0.022, -0.28, 0.158), (0.022, 0.3, -0.61, 0.305), (0.022, 0.3, 0.05, 0.305))):
+        box(f'{sid}_door{k}', (0.05, sy, sz), (0.558, y, z0 + z), METAL(), g, bevel=0.006)
     # VU meters
-    for k, yy in enumerate((0.2, 0.46)):
-        box(f'{sid}_vu{k}', (0.014, 0.22, 0.12), (0.595, yy, z0 + 0.27), PL_BLACK(), g, bevel=0.004)
-        box(f'{sid}_vuface{k}', (0.004, 0.2, 0.1), (0.604, yy, z0 + 0.27), M('vu_face', color=hexc(0xf4e6b0), rough=0.5, emit=hexc(0xff9a30), emit_k=0.35), g, bevel=0)
-        needle = empty(f'{sid}_needle_{"ab"[k]}', (0.608, yy, z0 + 0.235), g, rot=(0.0, 0, 0))
-        box(f'{sid}_needlebar{k}', (0.003, 0.004, 0.075), (0, 0, 0.037), solid('needle_red', 0xd02020, 0.4), needle, bevel=0)
-    # keys and knobs
-    kc = [0xc8cdd2, 0xc8cdd2, 0xc8cdd2, 0xe8362f, 0xc8cdd2, 0xc8cdd2]
-    for i, c in enumerate(kc):
-        box(f'{sid}_key{i}', (0.035, 0.085, 0.04), (0.6, -0.62 + i * 0.1, z0 + 0.07), solid(f'key{i}', c, 0.3, 0.6), g, bevel=0.005)
-    for i in range(3):
-        cyl(f'{sid}_knob{i}', 0.034, 0.03, (0.6, 0.1 + i * 0.17, z0 + 0.075), METAL_D(), g, axis='x', seg=24, bevel=0.004)
-        box(f'{sid}_kmark{i}', (0.008, 0.006, 0.026), (0.616, 0.1 + i * 0.17, z0 + 0.09), solid('kmark', 0xffffff, 0.4), g, bevel=0)
-    box(sid + '_rec', (0.01, 0.014, 0.014), (0.592, 0.62, z0 + 0.32), glow('led_red', 0xff2d2d, 6), g, bevel=0)
-    for k in range(9):
-        box(f'{sid}_vent{k}', (0.4, 0.012, 0.01), (-0.08, -0.4 + k * 0.1, z0 + 0.375), PL_GREY(), g, bevel=0.002)
-    feet(sid, g, 1.2, 1.3)
+    for k, yy in enumerate((0.22, 0.49)):
+        box(f'{sid}_vu{k}', (0.03, 0.24, 0.17), (0.538, yy, z0 + 0.355), PL_BLACK(), g, bevel=0.012, seg=3)
+        label(f'{sid}_vuface{k}', 'label_vu', 0.2, 0.125, (0.555, yy, z0 + 0.355), g)
+        needle = empty(f'{sid}_needle_{"ab"[k]}', (0.559, yy, z0 + 0.305), g)
+        box(f'{sid}_needlebar{k}', (0.003, 0.005, 0.09), (0, 0, 0.045), solid('needle_red', 0xd02020, 0.4), needle, bevel=0)
+    for i, yy in enumerate((0.17, 0.33, 0.51)):
+        knob(f'{sid}_knob{i}', 0.042 if i < 2 else 0.055, (0.54, yy, z0 + 0.17), g)
+    # piano keys
+    box(sid + '_keywell', (0.02, 0.68, 0.085), (0.536, -0.28, z0 + 0.082), PL_BLACK(), g, bevel=0.008)
+    for i in range(6):
+        c = 0xe8362f if i == 0 else 0xc8cdd2
+        box(f'{sid}_key{i}', (0.07, 0.094, 0.05), (0.562, -0.555 + i * 0.11, z0 + 0.08), solid(f'key{i}', c, 0.25, 0.6), g, bevel=0.012, seg=3, rot=(0, 0.12, 0))
+    label(sid + '_brand', 'label_deck', 0.36, 0.05, (0.539, 0.34, z0 + 0.075), g)
+    box(sid + '_rec', (0.014, 0.02, 0.02), (0.54, 0.08, z0 + 0.455), glow('led_red', 0xff2d2d, 6), g, bevel=0.004)
+    for k in range(11):
+        box(f'{sid}_vent{k}', (0.5, 0.016, 0.008), (-0.12, -0.5 + k * 0.1, z0 + 0.503), SEAM(), g, bevel=0.002)
+    feet(sid, g, 1.18, 1.3)
 
 
 def build_flac(g):
+    """Hi-fi turntable with a record sleeve on display behind it."""
     sid = 'flac'
     z0 = TOP
-    box(sid + '_plinth', (1.32, 1.32, 0.12), (0, 0, z0 + 0.1), WOOD_D(), g, bevel=0.02, seg=3, tile=0.8)
-    box(sid + '_deckplate', (1.26, 1.26, 0.02), (0, 0, z0 + 0.17), METAL_D(), g, bevel=0.004)
+    rbox(sid + '_plinth', (1.28, 1.34, 0.15), (0, 0, z0 + 0.1), WOOD_D(), g, r=0.07, edge=0.025, tile=0.8)
+    rbox(sid + '_deckplate', (1.2, 1.26, 0.022), (0, 0, z0 + 0.182), METAL_D(), g, r=0.05, edge=0.006)
     for i, (a, b) in enumerate(((-1, -1), (-1, 1), (1, -1), (1, 1))):
-        cyl(f'{sid}_foot{i}', 0.04, 0.05, (a * 0.58, b * 0.58, z0 + 0.025), METAL(), g, seg=18, bevel=0.004)
-    rec = empty(sid + '_record', (0.0, -0.05, z0 + 0.19), g)
-    cyl(sid + '_platter', 0.46, 0.035, (0, 0, 0.018), METAL(), rec, seg=60, bevel=0.003, uv='disc')
-    cyl(sid + '_mat', 0.44, 0.006, (0, 0, 0.038), RUBBER(), rec, seg=60, uv='disc')
-    cyl(sid + '_disc', 0.425, 0.008, (0, 0, 0.045), M('record', 'record', rough=0.25, nstr=0.8), rec, seg=72, uv='disc')
-    cyl(sid + '_spindle', 0.007, 0.05, (0, 0, 0.065), METAL(), rec, seg=12)
-    # tonearm
-    base = cyl(sid + '_armbase', 0.055, 0.075, (-0.46, 0.5, z0 + 0.22), METAL(), g, seg=28, bevel=0.005)
-    arm = empty(sid + '_arm', (-0.46, 0.5, z0 + 0.275), g, rot=(0, 0, -0.78))
-    cyl(sid + '_armtube', 0.009, 0.66, (0.33, 0, 0), METAL(), arm, axis='x', seg=14)
-    box(sid + '_headshell', (0.09, 0.024, 0.014), (0.69, 0.0, -0.005), METAL(), arm, bevel=0.002, rot=(0, 0, 0.0))
-    box(sid + '_cart', (0.035, 0.02, 0.022), (0.7, 0, -0.022), PL_BLACK(), arm, bevel=0.003)
-    box(sid + '_stylus', (0.004, 0.004, 0.016), (0.715, 0, -0.04), solid('stylus', 0xe8362f, 0.3), arm, bevel=0)
-    cyl(sid + '_cweight', 0.032, 0.07, (-0.08, 0, 0), METAL_D(), arm, axis='x', seg=24, bevel=0.004)
-    box(sid + '_lift', (0.03, 0.006, 0.05), (0.52, 0.0, 0.0), METAL(), arm, bevel=0.001)
-    # controls
-    cyl(sid + '_startbtn', 0.035, 0.018, (0.5, -0.56, z0 + 0.19), METAL(), g, seg=24, bevel=0.003)
-    box(sid + '_pitchtrack', (0.34, 0.045, 0.006), (0.05, 0.58, z0 + 0.185), PL_BLACK(), g, bevel=0.001)
-    box(sid + '_pitchslider', (0.03, 0.05, 0.018), (0.0, 0.58, z0 + 0.195), solid('slider', 0xe8e8e8, 0.3), g, bevel=0.003)
-    for i, yy in enumerate((-0.4, -0.3)):
-        cyl(sid + f'_speed{i}', 0.022, 0.012, (0.5, yy, z0 + 0.186), METAL_D(), g, seg=16, bevel=0.002)
-    box(sid + '_strobe', (0.012, 0.012, 0.012), (0.5, -0.46, z0 + 0.185), glow('led_amber', 0xffb030, 6), g, bevel=0)
+        cyl(f'{sid}_foot{i}', 0.055, 0.035, (a * 0.55, b * 0.57, z0 + 0.018), METAL(), g, seg=24, bevel=0.008)
+    rec = empty(sid + '_record', (0.02, -0.07, z0 + 0.195), g)
+    cyl(sid + '_platter', 0.47, 0.045, (0, 0, 0.022), METAL(), rec, seg=64, bevel=0.006, uv='disc')
+    for i in range(48):  # strobe dots around the platter rim
+        a = i * math.pi / 24
+        box(f'{sid}_dot{i}', (0.006, 0.016, 0.012), (0.471 * math.cos(a), 0.471 * math.sin(a), 0.018), SEAM(), rec, bevel=0, rot=(0, 0, a))
+    cyl(sid + '_mat', 0.445, 0.006, (0, 0, 0.048), RUBBER(), rec, seg=64, uv='disc')
+    cyl(sid + '_disc', 0.43, 0.008, (0, 0, 0.055), M('record', 'record', rough=0.18, nstr=0.8), rec, seg=72, uv='disc')
+    cyl(sid + '_spindle', 0.009, 0.05, (0, 0, 0.078), METAL(), rec, seg=14, bevel=0.003)
+    cyl(sid + '_armbase', 0.075, 0.03, (-0.44, 0.5, z0 + 0.208), METAL_D(), g, seg=32, bevel=0.006)
+    cyl(sid + '_armpost', 0.035, 0.09, (-0.44, 0.5, z0 + 0.255), METAL(), g, seg=28, bevel=0.006)
+    arm = empty(sid + '_arm', (-0.44, 0.5, z0 + 0.305), g, rot=(0, 0, -0.78))
+    cyl(sid + '_armtube', 0.011, 0.68, (0.34, 0, 0), METAL(), arm, axis='x', seg=16)
+    box(sid + '_headshell', (0.095, 0.035, 0.016), (0.71, 0, -0.005), METAL(), arm, bevel=0.005)
+    box(sid + '_cart', (0.045, 0.028, 0.026), (0.72, 0, -0.025), solid('cart_red', 0xc8321e, 0.3), arm, bevel=0.005)
+    box(sid + '_stylus', (0.004, 0.004, 0.02), (0.735, 0, -0.047), solid('stylus', 0xdddddd, 0.2, 1.0), arm, bevel=0)
+    cyl(sid + '_cweight', 0.045, 0.08, (-0.09, 0, 0), METAL_D(), arm, axis='x', seg=28, bevel=0.01)
+    button(sid + '_startbtn', 0.045, (0.49, -0.55, z0 + 0.198), METAL(), g, axis='z')
+    for i, yy in enumerate((-0.42, -0.33)):
+        button(f'{sid}_speed{i}', 0.024, (0.53, yy, z0 + 0.196), METAL_D(), g, axis='z')
+    box(sid + '_strobe', (0.022, 0.022, 0.02), (0.45, -0.46, z0 + 0.2), glow('led_amber', 0xffb030, 6), g, bevel=0.005)
+    box(sid + '_pitchtrack', (0.36, 0.05, 0.006), (0.08, 0.57, z0 + 0.195), SEAM(), g, bevel=0.001)
+    box(sid + '_pitchslider', (0.045, 0.07, 0.03), (0.04, 0.57, z0 + 0.208), METAL(), g, bevel=0.008)
+    label(sid + '_brand', 'label_turntable', 0.42, 0.06, (0.643, 0.25, z0 + 0.1), g)
+    knob(sid + '_vol', 0.035, (0.642, -0.45, z0 + 0.1), g)
+    slv = empty(sid + '_sleeve', (-0.57, -0.28, z0 + 0.195), g, rot=(0, -0.16, 0))
+    box(sid + '_sleevecard', (0.02, 0.5, 0.5), (0, 0, 0.25), CARD(), slv, bevel=0.003)
+    label(sid + '_cover', 'sleeve_art', 0.48, 0.48, (0.012, 0, 0.25), slv)
 
 
 def build_video(g):
+    """Chunky VCR with a tape-slot flap, amber clock, jog dial and a stack of labelled tapes."""
     sid = 'video'
     z0 = TOP
-    box(sid + '_body', (1.25, 1.4, 0.2), (0, 0, z0 + 0.105), PL_BLACK(), g, bevel=0.012, seg=3)
-    box(sid + '_top', (1.2, 1.36, 0.018), (0, 0, z0 + 0.21), METAL_D(), g, bevel=0.004)
-    for k in range(14):
-        box(f'{sid}_vent{k}', (0.5, 0.014, 0.006), (-0.3, -0.55 + k * 0.085, z0 + 0.222), RUBBER(), g, bevel=0.001)
-    box(sid + '_door', (0.02, 0.86, 0.075), (0.63, 0.0, z0 + 0.12), PL_GREY(), g, bevel=0.006)
-    box(sid + '_doorslot', (0.024, 0.76, 0.02), (0.635, 0.0, z0 + 0.125), solid('slot_dark', 0x050505, 0.9), g, bevel=0.002)
-    box(sid + '_dispframe', (0.016, 0.34, 0.06), (0.628, -0.48, z0 + 0.1), PL_BLACK(), g, bevel=0.003)
-    box(sid + '_disp', (0.006, 0.3, 0.04), (0.637, -0.48, z0 + 0.1), glow('lcd_amber', 0xff8a1e, 2.8), g, bevel=0)
-    for i in range(4):  # 7-seg digits
-        box(f'{sid}_digit{i}', (0.002, 0.032, 0.026), (0.64, -0.58 + i * 0.065, z0 + 0.1), glow('digit_dark', 0x2a0e00, 1.0), g, bevel=0)
+    rbox(sid + '_body', (1.2, 1.4, 0.3), (0, 0, z0 + 0.17), PL_BLACK(), g, r=0.04, edge=0.022)
+    box(sid + '_face', (0.025, 1.34, 0.25), (0.603, 0, z0 + 0.17), METAL_D(), g, bevel=0.01, seg=3)
+    box(sid + '_door', (0.022, 0.74, 0.1), (0.62, -0.02, z0 + 0.215), PL_BLACK(), g, bevel=0.012, seg=3)
+    box(sid + '_doorslot', (0.008, 0.64, 0.028), (0.633, -0.02, z0 + 0.225), SEAM(), g, bevel=0.003)
+    label(sid + '_vhs', 'label_vhs', 0.2, 0.034, (0.633, -0.02, z0 + 0.187), g)
+    box(sid + '_dispframe', (0.02, 0.36, 0.09), (0.62, -0.45, z0 + 0.095), SEAM(), g, bevel=0.008)
+    label_m = M('label_clock', 'label_clock', rough=0.2, normal=False, emit=(0.28, 0.12, 0.02))
+    quad(sid + '_disp', 0.32, 0.07, (0.632, -0.45, z0 + 0.095), label_m, g)
     for i in range(5):
-        box(f'{sid}_btn{i}', (0.02, 0.06, 0.028), (0.635, 0.4 + i * 0.07 - 0.2, z0 + 0.06), METAL(), g, bevel=0.004)
-    cyl(sid + '_knob', 0.03, 0.02, (0.63, 0.58, z0 + 0.1), METAL_D(), g, axis='x', seg=20, bevel=0.003)
-    box(sid + '_led', (0.01, 0.014, 0.014), (0.633, -0.62, z0 + 0.06), glow('led_red2', 0xff2d2d, 7), g, bevel=0)
-    tape = empty(sid + '_tape', (-0.1, 0.2, z0 + 0.235), g)
-    box(sid + '_tapebody', (0.5, 0.34, 0.03), (0, 0, 0), PL_BLACK(), tape, bevel=0.008)
-    box(sid + '_tapelabel', (0.3, 0.22, 0.002), (0.0, 0, 0.017), M('tape_label', color=hexc(0xf4efe2), rough=0.6, emit=hexc(0xb98cff), emit_k=0.1), tape, bevel=0)
-    for k, yy in enumerate((-0.07, 0.07)):
-        cyl(f'{sid}_tapewin{k}', 0.03, 0.004, (0.1, yy, 0.016), GLASS(), tape, seg=20)
-    feet(sid, g, 1.25, 1.4)
+        c = 0xe8362f if i == 4 else 0xc8cdd2
+        box(f'{sid}_btn{i}', (0.035, 0.07, 0.035), (0.624, -0.18 + i * 0.085, z0 + 0.085), solid(f'vbtn{i}', c, 0.25, 0.6), g, bevel=0.008, seg=3)
+    knob(sid + '_knob', 0.08, (0.615, 0.5, z0 + 0.17), g)
+    box(sid + '_led', (0.014, 0.022, 0.022), (0.622, -0.6, z0 + 0.235), glow('led_red2', 0xff2d2d, 7), g, bevel=0.004)
+    label(sid + '_brand', 'label_vcr', 0.34, 0.05, (0.617, -0.45, z0 + 0.235), g)
+    for k in range(16):
+        box(f'{sid}_vent{k}', (0.42, 0.018, 0.008), (-0.3, -0.56 + k * 0.075, z0 + 0.321), SEAM(), g, bevel=0.002)
+    # tapes stacked on top, spines toward the customer
+    for k, (yy, xx, turn) in enumerate(((-0.34, 0.12, 0.06), (-0.33, 0.1, -0.09), (-0.35, 0.13, 0.02))):
+        t = empty(f'{sid}_stack{k}', (xx, yy, z0 + 0.357 + k * 0.072), g, rot=(0, 0, turn))
+        rbox(f'{sid}_case{k}', (0.32, 0.54, 0.068), (0, 0, 0), PL_BLACK() if k != 1 else PL_BLUE(), t, r=0.012, edge=0.008)
+        label(f'{sid}_spine{k}', f'spine{k}', 0.42, 0.046, (0.162, 0, 0), t)
+    tape = empty(sid + '_tape', (0.0, 0.32, z0 + 0.345), g, rot=(0, 0, 0.18))
+    rbox(sid + '_tapebody', (0.5, 0.34, 0.048), (0, 0, 0), PL_BLACK(), tape, r=0.015, edge=0.008)
+    label(sid + '_tapelabel', 'label_tapetop', 0.26, 0.34, (-0.03, 0, 0.0255), tape, '+z')
+    for k, yy in enumerate((-0.075, 0.075)):
+        cyl(f'{sid}_tapewin{k}', 0.038, 0.004, (0.17, yy, 0.025), GLASS(), tape, seg=24)
+        cyl(f'{sid}_tapehub{k}', 0.016, 0.006, (0.17, yy, 0.026), M('hub_white'), tape, seg=12)
+    feet(sid, g, 1.2, 1.4)
 
 
 BUILD = dict(bgremove=build_bgremove, image=build_image, mp3=build_mp3, flac=build_flac, video=build_video)
 
 
-def station(i, sid, neon):
+# ---- full-height machines: each station is a tall cabinet that stands edge to edge with its neighbours
+ENAMEL = lambda: M('enamel', color=(0.56, 0.47, 0.32), rough=0.32, metal=0.1)
+ENAMEL_D = lambda: M('enamel_dark', color=(0.045, 0.038, 0.03), rough=0.45, metal=0.1)
+TRIM = lambda: M('trim_cream', color=(0.2, 0.17, 0.12), rough=0.35, metal=0.3)
+
+
+def cabinet(sid, neon, g, k):
+    """Shell shared by every machine. Front faces +X; 1.75 wide so neighbours touch."""
+    box(f'{sid}_carcass', (1.5, 1.75, 0.82), (0, 0, 0.45), ENAMEL(), g, bevel=0.025, seg=3)
+    box(f'{sid}_kick', (1.44, 1.73, 0.08), (0, 0, 0.04), RUBBER(), g, bevel=0.005)
+    box(f'{sid}_top', (1.56, 1.73, 0.05), (0, 0, 0.855), TRIM(), g, bevel=0.012, seg=3)
+    for i, yy in enumerate((-0.42, 0.42)):
+        box(f'{sid}_door{i}', (0.025, 0.76, 0.62), (0.755, yy, 0.45), ENAMEL(), g, bevel=0.012, seg=2)
+        box(f'{sid}_pull{i}', (0.03, 0.4, 0.022), (0.785, yy, 0.72), METAL(), g, bevel=0.006)
+    label(f'{sid}_howtocard', f'howto{k % 5}', 0.34, 0.48, (0.77, -0.42, 0.4), g)
+    label(f'{sid}_keikoku', 'plate_keikoku', 0.5, 0.34, (0.77, 0.42, 0.45), g)
+    for i, (yy, zz) in enumerate(((-0.76, 0.14), (-0.08, 0.14), (0.08, 0.14), (0.76, 0.14))):
+        screw(f'{sid}_dscrew{i}', (0.772, yy, zz), g)
+    # sides, back and header frame the gadget bay
+    for i, s_ in enumerate((-1, 1)):
+        # shallow side walls plus a slim front post, so the gadgets stay visible from an angle
+        box(f'{sid}_side{i}', (0.62, 0.075, 2.05), (-0.42, s_ * 0.836, 1.9), ENAMEL(), g, bevel=0.02, seg=3)
+        box(f'{sid}_post{i}', (0.06, 0.075, 2.05), (0.7, s_ * 0.836, 1.9), ENAMEL(), g, bevel=0.018, seg=3)
+        for j, zz in enumerate((1.05, 1.62, 2.25, 2.86)):
+            screw(f'{sid}_sscrew{i}{j}', (0.732, s_ * 0.836, zz), g)
+    box(f'{sid}_back', (0.06, 1.6, 2.05), (-0.7, 0, 1.9), ENAMEL_D(), g, bevel=0.005)
+    box(f'{sid}_header', (1.48, 1.75, 0.46), (0, 0, 2.57), M('header_dark', color=(0.018, 0.015, 0.012), rough=0.3), g, bevel=0.02, seg=3)
+    box(f'{sid}_cornice', (1.4, 1.74, 0.85), (-0.06, 0, 3.22), ENAMEL_D(), g, bevel=0.03, seg=3)
+    for i in range(14):
+        box(f'{sid}_louvre{i}', (0.012, 0.05, 0.4), (0.645, -0.65 + i * 0.1, 3.18), SEAM(), g, bevel=0.004)
+    box(f'{sid}_neonstrip', (0.02, 1.68, 0.024), (0.79, 0, 0.82), M('neon_' + sid, color=(0.02, 0.02, 0.02), emit=hexc(neon), emit_k=6.0), g, bevel=0.004)
+
+
+def gadget_station(i, sid, neon):
     y = -2.4 + 1.75 * i
     g = empty('st_' + sid, (-3.6, y, 0))
-    counter(sid, neon, g)
+    cabinet(sid, neon, g, i)
     BUILD[sid](g)
-    # riser shelf + CRT showing the mascot
-    for yy in (-0.72, 0.72):
-        box(f'{sid}_post{yy}', (0.05, 0.05, 0.74), (-0.3, yy, 1.25), METAL_D(), g, bevel=0.004)
-    box(sid + '_shelf', (0.95, 1.7, 0.04), (-0.2, 0, 1.62), WOOD_D(), g, bevel=0.01, seg=2, tile=0.8)
+    box(f'{sid}_shelf', (0.95, 1.6, 0.04), (-0.2, 0, 1.62), TRIM(), g, bevel=0.01, seg=2)
+    box(f'{sid}_baystrip', (0.02, 1.5, 0.016), (0.26, 0, 1.59), glow('bay_warm', 0xffd8a0, 0.6), g, bevel=0.002)
     crt(sid, (-0.15, 0, 1.96), g, 1.0, screen_mat=M('screen_' + sid, color=(0.02, 0.02, 0.03), emit=(0.3 + 0.01 * len(sid), 0.3, 0.3), emit_k=1.0, uv=True))
+    for j, s_ in enumerate((-1, 1)):
+        name = f'bay_poster{(i * 2 + j) % 4}'
+        label(f'{sid}_bayposter{j}', ['poster_new', 'poster_junk', 'poster_denki', 'poster_kit'][(i * 2 + j) % 4], 0.3, 0.42, (-0.05, s_ * 0.615, 2.0), g)
+    quad('sign_' + sid, 1.52, 0.38, (0.755, 0, 2.57), M('signmat_' + sid, color=(0.02, 0.02, 0.02), emit=(1, 1, 1), emit_k=1.0, uv=True), g)
     return g
+
+
+def goods(prefix, g, zz, rows):
+    """A shelf of boxed stock."""
+    y = -0.74
+    n = 0
+    while y < 0.5:
+        w = R.uniform(0.18, 0.42); h = R.uniform(0.18, rows)
+        c = R.choice([0xe8dcc0, 0x2d4a8a, 0xf0b030, 0x2f6f68, 0xb48a58, 0xc8321e])
+        box(f'{prefix}_g{n}', (0.42, w, h), (0.2, y + w / 2, zz + h / 2), solid(f'goods{c}', c, 0.55), g, bevel=0.012, seg=2)
+        box(f'{prefix}_gl{n}', (0.004, w * 0.62, h * 0.34), (0.413, y + w / 2, zz + h * 0.55), TRIM(), g, bevel=0)
+        y += w + 0.035; n += 1
+
+
+def decor(name, loc, turn, k, sign=None):
+    """A machine-shaped stock cabinet: fills the ends of the room, not clickable."""
+    g = empty(name, loc, rot=(0, 0, turn))
+    cabinet(name, 0xff4fa0 if k % 2 else 0x41e6ff, g, k)
+    goods(name + 'a', g, 0.88, 0.6)
+    box(f'{name}_shelf', (0.95, 1.6, 0.04), (-0.05, 0, 1.62), TRIM(), g, bevel=0.01, seg=2)
+    goods(name + 'b', g, 1.64, 0.62)
+    if sign:
+        quad(sign, 1.52, 0.38, (0.755, 0, 2.57), M('signmat_far', color=(0.02, 0.02, 0.02), emit=(1, 1, 1), emit_k=1.0, uv=True), g)
+    else:
+        label(f'{name}_headcard', 'header_card', 1.4, 0.34, (0.745, 0, 2.57), g)
+
+
+def ball(name, r, loc, mat, parent):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=r)
+    _finish(bm, 0.3, sharp=80)
+    return _obj(name, bm, mat, parent, loc, (0, 0, 0))
+
+
+def gacha(name, loc, turn):
+    """Two stacked capsule-toy machines."""
+    g = empty(name, loc, rot=(0, 0, turn))
+    cols = [0xff4fa0, 0x41e6ff, 0xffd23f, 0x7dffb0, 0xb98cff]
+    for k in range(2):
+        z = k * 0.72
+        rbox(f'{name}_base{k}', (0.5, 0.52, 0.3), (0, 0, z + 0.17), ENAMEL() if k else TRIM(), g, r=0.04, edge=0.015)
+        for n in range(26):
+            ball(f'{name}_cap{k}_{n}', 0.055, (R.uniform(-0.14, 0.14), R.uniform(-0.15, 0.15), z + 0.375 + (n // 9) * 0.085 + R.uniform(-0.01, 0.01)),
+                 solid(f'capsule{n % 5}', cols[n % 5], 0.25), g)
+        box(f'{name}_window{k}', (0.46, 0.48, 0.34), (0, 0, z + 0.49), M('door_glass'), g, bevel=0.03, seg=3)
+        rbox(f'{name}_lid{k}', (0.5, 0.52, 0.07), (0, 0, z + 0.695), TRIM() if k else ENAMEL(), g, r=0.04, edge=0.015)
+        knob(f'{name}_turn{k}', 0.06, (0.26, 0, z + 0.16), g)
+        label(f'{name}_card{k}', 'label_gacha', 0.3, 0.08, (0.253, 0, z + 0.285), g)
 
 
 # ------------------------------------------------------------------ the shop
 def shell():
-    top, Y0, Y1 = 4.0, -6.4, 13.0
+    top, Y0, Y1 = 4.0, -6.4, 7.2
     L = Y1 - Y0
     cy = (Y0 + Y1) / 2
     plaster = M('wall_plaster', 'wall_plaster', rough=0.92, nstr=0.8)
@@ -450,48 +624,16 @@ def shell():
     trim = WOOD_D()
     box('base_left', (0.05, L, 0.14), (-4.43, cy, 0.07), trim, bevel=0.006)
     box('base_right', (0.05, L, 0.14), (4.43, cy, 0.07), trim, bevel=0.006)
-    for i in range(7):  # ceiling beams
+    for i in range(5):  # ceiling beams
         box(f'beam{i}', (9.0, 0.2, 0.22), (0, -5 + i * 2.7, top - 0.11), WOOD_D(), bevel=0.01, tile=1.0)
     for xx in (-3.2, 3.2):  # conduit
         cyl(f'conduit{xx}', 0.035, L, (xx, cy, top - 0.3), METAL_D(), axis='y', seg=14)
-    for i in range(6):  # fluorescent fixtures
+    for i in range(4):  # fluorescent fixtures
         yy = -4.5 + i * 3.2
         box(f'fl_housing{i}', (0.22, 1.5, 0.07), (-0.8, yy, top - 0.07), METAL_D(), bevel=0.01)
         box(f'fl_tube{i}', (0.08, 1.4, 0.04), (-0.8, yy, top - 0.115), glow('tube', 0xcfe8ff, 5), bevel=0)
-    # pegboard + tools along the left wall
-    box('pegboard', (0.03, L, 0.95), (-4.455, cy, 3.45), M('pegboard', 'pegboard', rough=0.55, nstr=0.9), bevel=0.004, tile=0.55)
-    tcols = [0xe8362f, 0xf0b030, 0x2d4a8a, 0x222222, 0x40a060]
-    y = Y0 + 0.5
-    n = 0
-    while y < Y1 - 0.5:
-        kind = n % 5
-        zc = 3.45
-        hx = -4.4
-        if kind == 0:  # screwdriver
-            cyl(f'sd_h{n}', 0.022, 0.13, (hx, y, zc + 0.15), solid(f'tc{n%5}', tcols[n % 5], 0.45), axis='z', seg=14, bevel=0.004)
-            cyl(f'sd_s{n}', 0.006, 0.16, (hx, y, zc + 0.0), METAL(), seg=8)
-        elif kind == 1:  # pliers
-            for s_ in (-1, 1):
-                box(f'pl_a{n}{s_}', (0.02, 0.02, 0.2), (hx, y + s_ * 0.018, zc + 0.12), solid(f'tc{n%5}', tcols[n % 5], 0.5), bevel=0.004, rot=(s_ * 0.12, 0, 0))
-                box(f'pl_b{n}{s_}', (0.016, 0.016, 0.14), (hx, y + s_ * 0.01, zc - 0.05), METAL(), bevel=0.003, rot=(-s_ * 0.1, 0, 0))
-        elif kind == 2:  # wrench
-            box(f'wr_h{n}', (0.014, 0.03, 0.34), (hx, y, zc), METAL(), bevel=0.005)
-            torus(f'wr_r{n}', 0.035, 0.008, (hx, y, zc + 0.2), METAL(), axis='x', seg=20, rseg=6)
-        elif kind == 3:  # tape measure
-            cyl(f'tm{n}', 0.07, 0.05, (hx, y, zc), solid('tape_yellow', 0xf0b030, 0.35), axis='x', seg=28, bevel=0.006)
-            box(f'tm_c{n}', (0.052, 0.04, 0.03), (hx, y, zc - 0.075), PL_BLACK(), bevel=0.005)
-        else:  # cable coil
-            torus(f'coil{n}', 0.08, 0.016, (hx, y, zc), solid(f'cable{n%3}', [0x1a1a1a, 0xe8362f, 0xf0b030][n % 3], 0.5), axis='x', seg=36, rseg=8)
-        y += 0.56; n += 1
-    # posters + neon planes on the left wall (between and above the counters)
-    posters = ['poster_new', 'poster_junk', 'poster_denki', 'poster_kit']
-    for i in range(4):
-        quad(f'poster{i}', 0.5, 0.7, (-4.43, -2.4 + 1.75 * i + 0.875, 2.5), M(posters[i], posters[i], rough=0.7, normal=False))
-    for i, (sid, neon) in enumerate(STATIONS):
-        quad('sign_' + sid, 1.5, 0.375, (-4.42, -2.4 + 1.75 * i, 2.85), M('signmat_' + sid, color=(0.02, 0.02, 0.02), emit=(1, 1, 1), emit_k=1.0, uv=True))
-    quad('sign_far', 4.6, 1.15, (0, 12.9, 2.6), M('signmat_far', color=(0.02, 0.02, 0.02), emit=(1, 1, 1), emit_k=1.0, uv=True), rot=(0, 0, -math.pi / 2))
     # right-side shelving (outside the window)
-    for (ya, yb) in ((1.8, 12.4), (-6.0, -2.7)):
+    for (ya, yb) in ((1.8, 6.4), (-6.0, -2.7)):
         ln = yb - ya
         yc = (ya + yb) / 2
         for ux in range(int(ln / 1.6) + 2):
@@ -528,7 +670,7 @@ def shell():
                     torus(f'coilS{ya}{li}{int(yy*10)}', 0.1, 0.022, (4.2, yy + 0.12, zz + 0.05), solid('coilc', R.choice([0x1a1a1a, 0xf0b030]), 0.5), axis='z')
                     yy += 0.34
     # vending machine at the far end (right)
-    vm = empty('vending', (3.7, 11.6, 0), None)
+    vm = empty('vending', (3.7, 6.7, 0), None)
     box('vm_body', (0.85, 0.95, 1.85), (0, 0, 0.93), solid('vm_red', 0xc8321e, 0.35), vm, bevel=0.02, seg=3)
     box('vm_glass', (0.02, 0.62, 1.2), (-0.43, 0.0, 1.1), M('vm_glow', color=(0.02, 0.02, 0.02), emit=hexc(0xdff4ff), emit_k=1.6, rough=0.2), vm, bevel=0.002)
     for r_ in range(5):
@@ -540,29 +682,18 @@ def shell():
     box('vm_coin', (0.02, 0.12, 0.2), (-0.43, 0.36, 0.9), PL_GREY(), vm, bevel=0.005)
     box('vm_logo', (0.01, 0.6, 0.16), (-0.43, 0, 1.78), M('vm_logo', color=hexc(0xffffff), emit=hexc(0xffd23f), emit_k=2.0), vm, bevel=0)
     vm.rotation_euler = (0, 0, 0)
-    # lantern
-    cyl('lantern_cord', 0.006, 0.9, (2.6, 2.2, 3.55), solid('cord', 0x111111, 0.6), seg=6)
-    cyl('lantern', 0.2, 0.44, (2.6, 2.2, 3.1), M('lantern_paper', color=hexc(0xff8a3a), rough=0.9, emit=hexc(0xff7a20), emit_k=2.4), seg=24, r2=0.2)
-    for k in range(7):
-        torus(f'lant_rib{k}', 0.205, 0.004, (2.6, 2.2, 2.92 + k * 0.06), solid('rib', 0x3a1a08, 0.7), seg=28, rseg=5)
-    for zz in (2.88, 3.32):
-        cyl(f'lant_cap{zz}', 0.12, 0.03, (2.6, 2.2, zz), solid('lcap', 0x1a1008, 0.5), seg=20)
-    # floor props: crates, bin, stool
-    for i, (x, y) in enumerate(((3.2, 7.0), (3.25, 7.05), (3.0, 3.5))):
-        box(f'crate{i}', (0.7, 0.6, 0.38), (x, y, 0.19 + (0.38 if i == 1 else 0)), CARD(), bevel=0.012, rot=(0, 0, 0.1 * i), tile=0.5)
-    cyl('bin', 0.2, 0.55, (-2.0, 9.5, 0.275), solid('bin', 0x2d4a8a, 0.45), seg=24, r2=0.17)
-    for k in range(3):
-        a = k * 2.094
-        cyl(f'stool_leg{k}', 0.015, 0.45, (-2.2 + 0.15 * math.cos(a), 5.5 + 0.15 * math.sin(a), 0.225), METAL(), seg=8)
-    cyl('stool_seat', 0.2, 0.05, (-2.2, 5.5, 0.47), solid('stool_red', 0xc8321e, 0.5), seg=28, bevel=0.01)
-
-
 shell()
 for i, (sid, neon) in enumerate(STATIONS):
-    station(i, sid, neon)
+    gadget_station(i, sid, neon)
+decor('stock_near', (-3.6, -4.15, 0), 0.0, 1)
+for k, xx in enumerate((-1.98, -0.23, 1.52)):   # the back of the room
+    decor(f'stock_back{k}', (xx, 6.3, 0), -math.pi / 2, k + 2, sign='sign_far' if k == 0 else None)
+gacha('gacha_a', (-1.05, 3.3, 0), -2.2)
+gacha('gacha_b', (-0.55, 3.85, 0), -2.0)
 
 # ------------------------------------------------------------------ export
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_apply=True, export_cameras=False, export_lights=False,
-                          export_yup=True, export_image_format='AUTO', export_materials='EXPORT', export_extras=False)
+                          export_yup=True, export_image_format='WEBP', export_image_quality=82, export_materials='EXPORT', export_extras=False,
+                          export_draco_mesh_compression_enable=True)
 print('exported', OUT, 'objects:', len(bpy.data.objects), 'materials:', len(bpy.data.materials))
