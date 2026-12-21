@@ -10,22 +10,28 @@ An all-around, privacy-first toolkit that runs **entirely in your browser** — 
 | **FLAC** | FLAC (or any audio) → MP3 · WAV · OGG · M4A · AIFF, with sample-rate control. |
 | **Video** | MP4 · MOV · MKV · WEBM · AVI · GIF, or extract MP3 audio. Resolution + quality. |
 
-The home page is a 3D Akihabara electronics shop (Three.js, built from primitives): hover a gadget on the counter and click it to open that tool — copier = BG remover, photo printer = image, cassette deck = MP3, turntable = FLAC, VCR = video. Falls back to a flat page if WebGL isn't available.
+The home page is a golden-hour lane beside a Japanese station, rendered in WebGL with Three.js. You stand at a vending machine with a touchscreen: pick a tool, add your files (preview and rename them), and the window plays a show for that kind of file while it is processed (a photo sheet, a cassette, a record, or a film reel). You pick a category first (Image, Music, Video, File), then the tool. Pon the raccoon looks after the machine and talks in your computer's Japanese voice with English subtitles. The other sounds are synthesised in the browser. Your file is the coin. The matching object drops into the tray; take it to download. Drag or use the arrow keys to look left and right. Without WebGL it falls back to a flat page.
 
-## How the 3D shop is made
+## How the street is made
 
-Same pipeline as pro web-3D sites: model in Blender → export GLB → compress → load in Three.js.
+Everything is built in code from primitives and canvas textures; there are no model files or downloaded art. All shop names and brands are invented.
 
-```bash
-pip install bpy numpy pillow                       # Blender as a Python module
-python3 tools/make_textures.py /tmp/tex             # tileable albedo+normal maps, posters, stickers
-TEX=/tmp/tex OUT=/tmp/shop_raw.glb python3 tools/build_shop.py    # models the shop (beveled hard-surface parts)
-npx gltf-transform optimize /tmp/shop_raw.glb assets/shop.glb \
-  --compress draco --texture-compress webp --texture-size 1024 \
-  --join false --flatten false --simplify false --instance false --palette false
-```
+| File | What it builds |
+|---|---|
+| `js/street.js` | the Kitbag machine, its screen, camera, coin and tray, lighting |
+| `js/vend.js` | what the machine's screen shows |
+| `js/show.js` | the window animations and the objects in the tray |
+| `js/machine-deco.js` | the cut-out of Pon beside the machine |
+| `js/mascot.js` | Pon: the drawing, what he says, the voice |
+| `js/sounds.js` | coin, working noises, the drop, the timer |
+| `js/world/kit.js` | shared materials, textures, layout and `bake()`, which merges static meshes |
+| `js/world/architecture.js` | paving, canopy, signs, railing, gates |
+| `js/world/stalls.js` | the open shops |
+| `js/world/city.js` | sunset sky, city, trees, trains, poles and wires |
+| `js/world/props.js` | neighbouring vending machines, bicycles, benches, cats |
+| `js/world/post.js` | ambient occlusion, light shafts, haze, bloom and colour grade |
 
-`js/room.js` loads `assets/shop.glb`, lights it (sun through the modelled blind slats, neon point lights, bloom) and animates named nodes (`mp3_reel_a`, `flac_record`, `bgremove_bar`, …).
+`assets/shop.glb`, `js/room.js` and `tools/` belong to the earlier indoor shop and are no longer loaded (that version is on the `backup/kitbag-shop` branch).
 
 ## Run it
 

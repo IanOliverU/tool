@@ -1,4 +1,5 @@
 import { $, el, createTool, sound, setSound } from './ui.js';
+import { createVend } from './vend.js';
 
 const TOOLS = [
   { id: 'bgremove', name: 'BG Remover', jp: '背景除去', blurb: 'Cut the background out of any picture with an on-device AI model. Transparent PNG in seconds.', load: () => import('./bgremove.js').then((m) => m.tool) },
@@ -11,28 +12,33 @@ const TOOLS = [
 const view = $('#view');
 const tabs = $('#tabs');
 let current = null;
+const TAKES = { bgremove: 'PHOTO', image: 'PNG JPG WEBP', mp3: '→ MP3', flac: 'FLAC →', video: 'MP4 MOV' };
 
 tabs.append(...TOOLS.map((t) => el('a', { href: `#/${t.id}`, 'data-id': t.id }, t.name, el('small', {}, t.jp))));
 
 async function route() {
   const id = location.hash.replace(/^#\/?/, '') || '';
+  // don't pull the machine apart while it is working on a file
+  if (vend?.busy) { if (id !== active) history.replaceState(null, '', `#/${active}`); return; }
+  active = id;
+  const t = TOOLS.find((x) => x.id === id);
   current?.destroy?.();
   current = null;
   view.replaceChildren();
   tabs.querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
-  const t = TOOLS.find((x) => x.id === id);
   document.body.classList.toggle('in-tool', !!t);
-  room?.focus(t ? t.id : null);
-  room?.setDisabled(!!t);
   if (!t) return home();
+  clearInterval(typer);
   dialog.hidden = true;
   document.title = `${t.name} — Kitbag`;
-  view.append(el('p', { class: 'mood' }, 'loading…'));
   try {
     const cfg = await t.load();
     if (location.hash.replace(/^#\/?/, '') !== id) return; // navigated away meanwhile
-    current = createTool({ ...cfg, jp: t.jp });
-    view.replaceChildren(current.el);
+    if (vend) vend.open(t, cfg);
+    else {
+      current = createTool({ ...cfg, jp: t.jp });
+      view.replaceChildren(current.el);
+    }
   } catch (e) {
     console.error(e);
     view.replaceChildren(el('p', { class: 'mood' }, `couldn’t load this tool: ${e.message}`));
@@ -41,7 +47,7 @@ async function route() {
 
 function home() {
   document.title = 'Kitbag — background remover, image, audio & video converters';
-  if (room) { say(...WELCOME); return; }
+  if (vend) { vend.close(); dialog.hidden = true; return; }
   view.append(
     el('p', { class: 'home-sub jp' }, 'ひとつの袋、いろんな道具。'),
     el('h1', { class: 'home-title' }, 'One bag, every little tool.'),
@@ -51,11 +57,10 @@ function home() {
   );
 }
 
-/* 3D room (falls back to the flat page if WebGL isn't available) */
+/* the street (falls back to the flat page if WebGL isn't available) */
 const dialog = $('#dialog');
 let typer = 0;
 function say(jp, en) {
-  if (!room) return;
   clearInterval(typer);
   dialog.hidden = false;
   const jpEl = dialog.querySelector('.jp'), enEl = dialog.querySelector('.en');
@@ -63,21 +68,19 @@ function say(jp, en) {
   let i = 0;
   typer = setInterval(() => { enEl.textContent = en.slice(0, ++i); if (i >= en.length) clearInterval(typer); }, 28);
 }
-const WELCOME = ['いらっしゃいませ！秋葉原の道具屋へようこそ。', 'Welcome to the shop! Pick a gadget to get started.'];
-let room = null;
+let vend = null, active = '';
 try {
   await Promise.race([document.fonts.load('700 40px "Noto Sans JP"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
-  const { createRoom } = await import('./room.js');
-  room = await createRoom($("#room"), {
-    onPick: (id) => { location.hash = `#/${id}`; },
-    onHover: (id) => {
-      const t = TOOLS.find((x) => x.id === id);
-      if (t) say(`${t.jp} — ${t.name}`, t.blurb); else say(...WELCOME);
-    },
+  const { createStreet } = await import('./street.js');
+  const street = createStreet($('#room'), {
+    onSlot: () => vend.slot(),
+    onTake: () => vend.take(),
+    onPon: () => vend.pon(),
   });
-  document.body.classList.add('has-room');
+  vend = createVend(street, TOOLS.map((t) => ({ ...t, takes: TAKES[t.id] })));
+  document.body.classList.add('has-street');
 } catch (e) {
-  console.warn('3D room unavailable, using the flat page', e);
+  console.warn('3D street unavailable, using the flat page', e);
 }
 
 addEventListener('hashchange', route);
@@ -123,4 +126,4 @@ function frame() {
   }
   if (!reduce) requestAnimationFrame(frame);
 }
-if (!room) { addEventListener('resize', size); size(); frame(); }
+if (!vend) { addEventListener('resize', size); size(); frame(); }

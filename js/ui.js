@@ -65,48 +65,21 @@ function blip(freqs, dur = 0.09, type = 'square', vol = 0.04) {
 }
 export const sfx = {
   drop: () => blip([520, 780]),
+  coin: () => blip([1560, 2090], 0.07, 'triangle', 0.06),
+  clunk: () => blip([150, 90, 60], 0.07, 'square', 0.09),
   done: () => blip([660, 880, 1320], 0.08),
   fail: () => blip([220, 160], 0.14, 'sawtooth'),
 };
 
-/* ---------- generic tool view ---------- */
-/**
- * cfg: {
- *   title, accept, dropTitle, dropHint, auto, note,
- *   options: [{ id, label, type: 'select'|'range'|'number'|'check'|'color', ..., show(vals) }],
- *   process(file, opts, progress(0..1, label?)) -> { blob, name, info? }
- * }
- */
-export function createTool(cfg) {
-  const root = el('section');
-  const mood = el('p', { class: 'mood' }, cfg.idleText || 'drop something in');
-  const input = el('input', { type: 'file', accept: cfg.accept, multiple: true });
-  const drop = el('label', { class: 'drop' },
-    el('strong', { html: cfg.dropTitle || 'Drag &amp; Drop<br>Files' }),
-    el('span', {}, cfg.dropHint || 'or click to browse'),
-    el('em', {}, 'ドラッグ＆ドロップ'),
-    input);
-  const optsBox = el('div', { class: 'opts' });
-  const queue = el('ul', { class: 'queue' });
-  const goBtn = el('button', { class: 'btn', disabled: true }, cfg.actionLabel || 'Convert');
-  const allBtn = el('button', { class: 'btn ghost', disabled: true }, 'Download all');
-  const clearBtn = el('button', { class: 'btn ghost', disabled: true }, 'Clear');
-  const actions = el('div', { class: 'actions' }, cfg.auto ? null : goBtn, allBtn, clearBtn);
-
-  root.append(
-    el('h1', { class: 'tool-title' }, cfg.title, cfg.jp ? el('small', { class: 'jp' }, cfg.jp) : null),
-    mood, drop, optsBox, actions, queue,
-    cfg.note ? el('p', { class: 'note', html: cfg.note }) : null,
-  );
-
-  const setMood = (m, text) => {
-    mood.textContent = text;
-  };
-
-  /* options */
+/* ---------- option controls, shared by the tool view and the vending machine ---------- */
+export function buildOptions(options = []) {
+  const box = el('div', { class: 'opts' });
   const vals = {};
   const fields = [];
-  for (const o of cfg.options || []) {
+  function refresh() {
+    for (const { o, wrap } of fields) wrap.style.display = !o.show || o.show(vals) ? '' : 'none';
+  }
+  for (const o of options) {
     vals[o.id] = o.value;
     let ctrl;
     const out = el('span', { class: 'val' });
@@ -125,12 +98,49 @@ export function createTool(cfg) {
     const wrap = el('label', { class: 'opt' + (o.type === 'check' ? ' check' : '') },
       o.type === 'check' ? [ctrl, o.label] : [o.label, ctrl], o.type === 'range' ? out : null);
     fields.push({ o, wrap });
-    optsBox.append(wrap);
-  }
-  function refresh() {
-    for (const { o, wrap } of fields) wrap.style.display = !o.show || o.show(vals) ? '' : 'none';
+    box.append(wrap);
   }
   refresh();
+  return { el: box, vals };
+}
+
+/* ---------- generic tool view ---------- */
+/**
+ * cfg: {
+ *   title, accept, dropTitle, dropHint, auto, note,
+ *   options: [{ id, label, type: 'select'|'range'|'number'|'check'|'color', ..., show(vals) }],
+ *   process(file, opts, progress(0..1, label?)) -> { blob, name, info? }
+ * }
+ */
+export function createTool(cfg) {
+  const root = el('section');
+  const mood = el('p', { class: 'mood' }, cfg.idleText || 'drop something in');
+  const input = el('input', { type: 'file', accept: cfg.accept, multiple: true });
+  const drop = el('label', { class: 'drop' },
+    el('strong', { html: cfg.dropTitle || 'Drag &amp; Drop<br>Files' }),
+    el('span', {}, cfg.dropHint || 'or click to browse'),
+    el('em', {}, 'ドラッグ＆ドロップ'),
+    input);
+  const optsBox = el('div');
+  const queue = el('ul', { class: 'queue' });
+  const goBtn = el('button', { class: 'btn', disabled: true }, cfg.actionLabel || 'Convert');
+  const allBtn = el('button', { class: 'btn ghost', disabled: true }, 'Download all');
+  const clearBtn = el('button', { class: 'btn ghost', disabled: true }, 'Clear');
+  const actions = el('div', { class: 'actions' }, cfg.auto ? null : goBtn, allBtn, clearBtn);
+
+  root.append(
+    el('h1', { class: 'tool-title' }, cfg.title, cfg.jp ? el('small', { class: 'jp' }, cfg.jp) : null),
+    mood, drop, optsBox, actions, queue,
+    cfg.note ? el('p', { class: 'note', html: cfg.note }) : null,
+  );
+
+  const setMood = (m, text) => {
+    mood.textContent = text;
+  };
+
+  const options = buildOptions(cfg.options);
+  const vals = options.vals;
+  optsBox.append(options.el);
 
   /* queue */
   const items = [];
