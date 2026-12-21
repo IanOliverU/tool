@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitbag — background remover, image, audio &amp; video converters</title>
+<meta name="description" content="Remove backgrounds and convert images, MP3, FLAC and MP4 files right in your browser. Nothing is uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Crect x='3' y='3' width='10' height='10' fill='%232f7bff'/%3E%3Crect x='5' y='7' width='2' height='2' fill='%23000'/%3E%3Crect x='9' y='7' width='2' height='2' fill='%23000'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="scan" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="top-l">
+    <span>KITBAG STUDIO</span>
+    <span id="clock">--:--</span>
+  </div>
+  <a class="logo" href="#/" aria-label="Kitbag home">kitbag<small>T O O L S</small></a>
+  <div class="top-r">
+    <button id="sound" class="icon-btn" aria-pressed="false" title="Toggle sound">
+      <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true"><polyline id="wave" points="0,5 4,5 8,5 12,5 16,5 20,5 26,5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+    </button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs" aria-label="Tools"></nav>
+
+<main id="view"></main>
+
+<footer class="foot">
+  <span>Everything runs in your browser — your files never leave your device.</span>
+</footer>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
