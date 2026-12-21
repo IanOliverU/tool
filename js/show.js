@@ -262,10 +262,17 @@ function dispose(group) {
 /** What comes out: a video turned into sound is a cassette, into a GIF a print. */
 const outKind = (kind, ext) => (kind === 'video' && ext === 'MP3' ? 'mp3' : kind === 'video' && ext === 'GIF' ? 'image' : kind);
 
-export function buildShow(scene, { F, tween }) {
+export function buildShow(scene, { F, kit, tween }) {
   const root = new T.Group();
   scene.add(root);
-  const W = 0.48, Y0 = 0.6, H = 0.49;
+  const W = 0.48, Y0 = 0.6, H = 0.44;
+
+  /* the steel frame around the window */
+  {
+    const rim = kit.rounded(-0.262, 0.578, 0.524, 0.484, 0.014);
+    rim.holes.push(kit.rounded(-0.24, 0.6, 0.48, 0.44, 0.012, new T.Path()));
+    kit.slab(rim, 0.012, kit.chrome, F - 0.004);
+  }
   const home = new T.Vector3(0, Y0 + H / 2 - 0.005, F - 0.085);
 
   /* the little room behind the window */
@@ -316,14 +323,15 @@ export function buildShow(scene, { F, tween }) {
     cooking = false;
     level = shown = 1;
     act.reveal(picture);
-    await tween(900, () => {});
-    await tween(380, (k) => { act.group.position.y = home.y - 0.5 * k * k; act.group.scale.setScalar(1 - k * 0.3); });
+    await tween(450, () => {});
+    await tween(260, (k) => { act.group.position.y = home.y - 0.5 * k * k; act.group.scale.setScalar(1 - k * 0.3); });
     act.group.visible = false;
   }
 
   /** The object for the tray, standing on its bottom edge. */
   function serve(tool, ext, picture) {
-    const made = MAKE[outKind(tool, ext)](picture, ext);
+    // documents and tables come out as a printed sheet
+    const made = (MAKE[outKind(tool, ext)] || MAKE.image)(picture, ext);
     made.reveal(picture);
     made.update(0, 1, false);
     const holder = new T.Group();

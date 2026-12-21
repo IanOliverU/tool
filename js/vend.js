@@ -1,29 +1,26 @@
 // What the machine's screen shows: pick a tool, load your files (preview and rename them), spin, then take the results.
 import { el, fmtSize, download, buildOptions, baseName } from './ui.js';
 import { createMascot } from './mascot.js';
-import { press, coin, gakon, finished, oops, startWash, stopWash } from './sounds.js';
+import { duckMusic } from './music.js';
+import { press, coin, finished, oops } from './sounds.js';
+import { workStart, workStop, release, tray, settle } from './vendsfx.js';
 
-// one small drawing per tool, matching the object that drops into the tray
+// one set of line icons: same stroke, same round ends, one vermilion detail each
 const ICONS = {
-  bgremove: '<rect x="22" y="6" width="76" height="80" fill="#8d8577"/><path d="M22 6h19v20H22zm38 0h19v20H60zM41 26h19v20H41zm38 0h19v20H79zM22 46h19v20H22zm38 0h19v20H60zM41 66h19v20H41zm38 0h19v20H79z" fill="#d8d0bc"/><circle cx="60" cy="40" r="24" fill="#e8a832" stroke="#fdf8ea" stroke-width="5"/><circle cx="60" cy="40" r="11" fill="#5a3218"/><path d="M57 66h6v20h-6z" fill="#5a7a3a"/>',
-  image: '<rect x="28" y="10" width="62" height="72" fill="#cfc8b6" transform="rotate(8 60 46)"/><g transform="rotate(-5 60 46)"><rect x="28" y="10" width="62" height="72" fill="#f4ecd8"/><rect x="33" y="15" width="52" height="50" fill="#b07a6a"/><circle cx="70" cy="30" r="7" fill="#f8e0a8"/><path d="M33 65l24-32 28 32z" fill="#3a3a5a"/></g>',
-  mp3: '<rect x="14" y="18" width="92" height="60" rx="6" fill="#4a433a"/><rect x="21" y="24" width="78" height="38" fill="#efe6ce"/><path d="M21 38h78v8H21z" fill="#c8553a"/><rect x="34" y="46" width="52" height="14" rx="7" fill="#1d1712"/><circle cx="43" cy="53" r="5" fill="#efe6ce"/><circle cx="77" cy="53" r="5" fill="#efe6ce"/><path d="M36 78l5-11h38l5 11z" fill="#2c2824"/>',
-  flac: '<rect x="16" y="12" width="62" height="70" fill="#8a3a2a"/><circle cx="74" cy="47" r="34" fill="#16120f" stroke="#5a5046"/><circle cx="74" cy="47" r="24" fill="none" stroke="#3a332c"/><circle cx="74" cy="47" r="12" fill="#e0a040"/><circle cx="74" cy="47" r="3" fill="#16120f"/>',
-  file: '<path d="M34 8h38l18 18v58H34z" fill="#8d8577"/><path d="M72 8v18h18z" fill="#5c564b"/><path d="M44 40h36v5H44zm0 14h36v5H44zm0 14h24v5H44z" fill="#d8d0bc"/>',
-  video: '<rect x="12" y="20" width="96" height="56" rx="4" fill="#3a352e"/><rect x="22" y="26" width="76" height="18" fill="#efe6ce"/><path d="M22 39h76v5H22z" fill="#4a6a7a"/><circle cx="38" cy="62" r="11" fill="#0c0a08"/><circle cx="82" cy="62" r="11" fill="#0c0a08"/><circle cx="38" cy="62" r="4" fill="#d8d0bc"/><circle cx="82" cy="62" r="4" fill="#d8d0bc"/>',
+  bgremove: '<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle class="hi" cx="12" cy="10" r="2.8"/><path class="hi" d="M7.5 17.5c.6-2.5 2.4-3.7 4.5-3.7s3.9 1.2 4.5 3.7"/>',
+  image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle class="hi" cx="9" cy="10" r="1.7"/><path d="M5 18l5.2-5 3.3 3.2 2.5-2.4 4 4"/>',
+  mp3: '<path d="M9 17.5V6l10-2v11.5"/><circle class="hi" cx="6.6" cy="17.5" r="2.4"/><circle class="hi" cx="16.6" cy="15.5" r="2.4"/>',
+  flac: '<circle cx="12" cy="12" r="8.5"/><circle class="hi" cx="12" cy="12" r="2.6"/><path d="M12 6.4a5.6 5.6 0 0 1 5.6 5.6"/>',
+  video: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path class="hi" d="M10 9.2v5.6l5-2.8z"/>',
+  doc: '<path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/><path class="hi" d="M9 12h6M9 15.5h6"/>',
+  table: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 14.5h17M9.5 9.5v10"/><path class="hi" d="M3.5 9.5h17"/>',
 };
-const icon = (id) => el('i', { html: `<svg viewBox="0 0 120 92" aria-hidden="true">${ICONS[id]}</svg>` });
-
-// how the tools are shelved
-const SHELVES = [
-  { name: 'Image', jp: '画像', icon: 'image', tools: ['bgremove', 'image'] },
-  { name: 'Music', jp: '音楽', icon: 'mp3', tools: ['mp3', 'flac'] },
-  { name: 'Video', jp: '動画', icon: 'video', tools: ['video'] },
-  { name: 'File', jp: '書類', icon: 'file', tools: [] },
-];
+const icon = (id) => el('i', { class: 'ico', 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>` });
 
 // what Pon says while each kind is being worked on
 const WORKING = {
+  doc: ['書類を書き写しています。少々お待ちください。', 'Copying your document. Just a moment.'],
+  table: ['表を並べ替えています。少々お待ちください。', 'Arranging your table. Just a moment.'],
   bgremove: ['背景を消しています。少々お待ちください。', 'Clearing the background! The first time I fetch my cutting tools, so give me a moment.'],
   image: ['写真を現像しています。少々お待ちください。', 'Developing your picture. Please keep this tab open.'],
   mp3: ['テープを巻いています。少々お待ちください。', 'Winding the tape. Please keep this tab open.'],
@@ -33,6 +30,8 @@ const WORKING = {
 
 // what Pon says when a tool is picked
 const INTRO = {
+  doc: ['書類を変換します。ファイルを入れてください。', 'Document Converter: TXT, Markdown, HTML or Word goes in; PDF, text or a web page comes out.'],
+  table: ['表を変換します。ファイルを入れてください。', 'Table Converter: CSV, TSV and JSON, turned into each other.'],
   bgremove: ['背景を消します。写真を入れてください。', 'Background Remover: I cut the background out of your photo. Drop one or more photos into the machine.'],
   image: ['画像を変換します。形式を選んで、画像を入れてください。', 'Image Converter: change pictures to PNG, JPG, WEBP and more. Pick a format, then drop your pictures in.'],
   mp3: ['エムピースリーに変換します。ファイルを入れてください。', 'MP3 Converter: audio or video goes in, MP3 comes out. You can choose the bitrate and the sample rate in Hz.'],
@@ -40,8 +39,24 @@ const INTRO = {
   video: ['動画を変換します。大きい動画は少し時間がかかります。', 'Video Converter: change the format or size of a video. Big videos take a while.'],
 };
 
+const DROP_ICON = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 38v10a4 4 0 0 0 4 4h36a4 4 0 0 0 4-4V38"/><path d="M32 10v28M21 27l11 11 11-11"/></svg>';
 const ext = (name) => (name.includes('.') ? name.split('.').pop() : '').toLowerCase();
 const clean = (s) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim();
+
+/* auto-detect: what a file is, and which tools can take it (the first one is used straight away) */
+const kind = (f) => {
+  const e = ext(f.name);
+  if (f.type.startsWith('image/') || /^(png|jpe?g|webp|avif|bmp|gif|svg|ico)$/.test(e)) return 'image';
+  if (e === 'flac') return 'flac';
+  if (/^(mp4|mov|mkv|avi|webm|m4v|flv|wmv|ts)$/.test(e) || f.type.startsWith('video/')) return 'video';
+  if (f.type.startsWith('audio/') || /^(mp3|wav|ogg|m4a|aac|opus|aiff?|wma)$/.test(e)) return 'audio';
+  if (/^(csv|tsv|json)$/.test(e)) return 'table';
+  if (/^(txt|md|markdown|html?|docx)$/.test(e)) return 'text';
+  return '';
+};
+const OFFERS = { image: ['image', 'bgremove'], flac: ['flac', 'mp3'], audio: ['mp3'], video: ['video', 'mp3'], table: ['table'], text: ['doc'] };
+const OFFER_NAME = { image: 'Convert', bgremove: 'Remove background', flac: 'Convert', video: 'Convert' };
+const offerName = (id, k) => (id === 'mp3' ? (k === 'video' ? 'Take the audio' : 'To MP3') : OFFER_NAME[id]);
 
 export function createVend(street, products) {
   const screen = street.panel;
@@ -53,6 +68,8 @@ export function createVend(street, products) {
   /** 'pick' (choose files), 'load' (preview and rename), 'spin', 'take' */
   let stage = 'pick';
   let items = [], current = null;
+  /** files waiting for their tool to open, and the choices for what is loaded now */
+  let pending = null, offers = null;
 
   const TIPS = [
     ['ファイルは端末の外に出ません。安心してください。', 'A promise: your files never leave your device. Everything happens right here.'],
@@ -79,9 +96,21 @@ export function createVend(street, products) {
 
   const status = el('p', { class: 'vend-status', 'aria-live': 'polite' });
   const bar = el('i');
-  const header = (title) => el('header', {},
-    el('h1', {}, title || tool.title, el('small', {}, meta.jp)),
-    el('a', { class: 'btn ghost', href: '#/' }, '✕ Back'));
+  // like the selection button on a real machine: every tool has a number
+  const NUMBER = { bgremove: '01', image: '02', mp3: '03', flac: '04', video: '05', doc: '06', table: '07' };
+  const STEPS = [['選択', 'Set'], ['処理', 'Run'], ['受取', 'Take']];
+  /** The top bar of a tool screen: selection number, name, a three-step tracker and Back. */
+  /** Two-line label like a ticket machine button: Japanese on top, small English beneath. */
+  const two = (jp, en) => [el('b', {}, jp), el('small', {}, en)];
+  /** The one instruction line, with the step number: "① ..." */
+  const ask = (n, jp, en) => el('p', { class: 'ask' }, el('i', { 'aria-hidden': 'true' }, '①②③'[n - 1]), el('span', {}, el('b', {}, jp), el('small', {}, en)));
+  const header = (title, step = 1) => el('header', { class: 'kiosk' },
+    el('div', { class: 'sel' },
+      el('b', { class: 'num', 'aria-hidden': 'true' }, NUMBER[meta.id] || '00'),
+      el('h1', {}, title || tool.title, el('small', {}, meta.jp))),
+    el('ol', { class: 'steps', 'aria-label': 'Steps' }, STEPS.map(([jp, en], i) => el('li', { class: i + 1 < step ? 'past' : i + 1 === step ? 'now' : '' },
+      el('i', {}, i + 1 < step ? '✓' : String(i + 1)), el('span', {}, en), el('small', {}, jp)))),
+    el('a', { class: 'btn ghost back', href: '#/' }, two('戻る', 'Back')));
   function show(view, ...parts) {
     screen.dataset.view = view;
     screen.replaceChildren(...parts);
@@ -93,32 +122,17 @@ export function createVend(street, products) {
     items = []; current = null;
   }
 
-  /** The categories; a category with more than one tool then asks which. */
+  /** The front screen: just drop a file. The tool names underneath are a shortcut. */
   function menu() {
-    const tile = (tag, attrs, pic, name, note) => el(tag, attrs,
-      icon(pic), el('b', {}, name), el('small', {}, note));
-    const page = (title, sub, back, tiles) => show('menu',
-      el('header', {}, el('h1', {}, title, el('small', {}, sub)), back),
-      el('nav', { class: 'cats', style: `--n:${tiles.length}` }, tiles));
-    const categories = () => page('What do you need?', 'ファイルがコインです · Your file is the coin', null,
-      SHELVES.map((shelf) => {
-        const [first, ...more] = shelf.tools;
-        if (!first) return tile('div', { class: 'soon' }, shelf.icon, shelf.name, '準備中 · Coming soon');
-        if (!more.length) return tile('a', { href: `#/${first}` }, shelf.icon, shelf.name, shelf.jp);
-        return tile('button', { type: 'button', onclick: () => inside(shelf) }, shelf.icon, shelf.name, shelf.jp);
-      }));
-    const inside = (shelf) => {
-      press();
-      page(shelf.name, shelf.jp, el('button', { class: 'btn ghost', type: 'button', onclick: categories }, '← Back'),
-        shelf.tools.map((id) => {
-          const p = products.find((x) => x.id === id);
-          return tile('a', { href: `#/${id}` }, id, p.name, p.takes);
-        }));
-      pon.say('どちらにしますか？', 'Which one would you like?');
-    };
-    categories();
+    input.accept = '';
+    show('menu',
+      el('button', { class: 'drop any', type: 'button', onclick: () => input.click() },
+        el('div', { class: 'kinds' }, ['image', 'mp3', 'video', 'doc'].map(icon)),
+        el('strong', {}, 'Drop any file'),
+        el('span', {}, 'photo · music · video · document')),
+      el('nav', { class: 'quick', 'aria-label': 'Tools' }, products.map((p) => el('a', { href: `#/${p.id}` }, icon(p.id), p.name))));
     pon.compact(false);
-    pon.say(`${hello()}道具を選んでください。`, 'Hi, I’m Pon, and this is my machine! Pick a category on the screen to begin.');
+    pon.say(`${hello()}ファイルを入れてください。`, 'Hi, I’m Pon! Drop any file in and I’ll work out what it is.');
   }
 
   /* ---------- 1. choose files ---------- */
@@ -131,30 +145,44 @@ export function createVend(street, products) {
     pon.compact(true);
     input.accept = tool.accept || '';
     const drop = el('button', { class: 'drop', type: 'button', onclick: () => input.click() },
-      el('strong', {}, 'Drop your files here'),
-      el('span', {}, 'or touch to choose them'),
-      el('em', {}, 'コインを入れてください'));
+      el('i', { class: 'drop-ico', 'aria-hidden': 'true', html: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 38v10a4 4 0 0 0 4 4h36a4 4 0 0 0 4-4V38"/><path d="M32 10v28M21 27l11 11 11-11"/></svg>' }),
+      el('strong', {}, 'Drop files'));
     const hasOptions = (tool.options || []).length > 0;
     show('pick',
       header(),
-      el('div', { class: 'cols' + (hasOptions ? '' : ' single') }, hasOptions ? controls.el : null, drop),
-      el('p', { class: 'note', html: tool.note || '' }));
+      el('div', { class: 'cols' + (hasOptions ? '' : ' single') }, hasOptions ? controls.el : null, drop));
     street.screen(`コインをどうぞ`);
     pon.say(...INTRO[meta.id]);
   }
 
   /* ---------- 2. preview and rename ---------- */
+  /** Opens the right tool for these files. Files of another kind than the first one are left out. */
+  function detectAndOpen(all, id) {
+    const k = kind(all[0]);
+    if (!k) return false;
+    const files = all.filter((f) => kind(f) === k);
+    offers = { kind: k, ids: OFFERS[k] };
+    const next = id || OFFERS[k][0];
+    pending = files;
+    location.hash = `#/${next}`;
+    return true;
+  }
+
   function add(list) {
-    if (!tool || busy) return;
+    if (busy) return;
     const all = [...list];
-    const good = all.filter((f) => !tool.filter || tool.filter(f));
+    const good = tool ? all.filter((f) => !tool.filter || tool.filter(f)) : [];
     if (!good.length) {
       if (!all.length) return;
+      // not for this tool (or no tool yet): switch to the one that fits
+      if (detectAndOpen(all)) return;
       oops();
       pon.say('このファイルは使えません。', `Oh! This tool can’t take that kind of file. Try another one.`, 'oops');
       return;
     }
     if (stage === 'take') { forget(); street.clearTray(); }
+    const k = kind(good[0]);
+    offers = k && OFFERS[k].includes(meta.id) ? { kind: k, ids: OFFERS[k] } : null;
     press();
     for (const file of good) {
       items.push({ file, name: baseName(file.name) || 'file', url: URL.createObjectURL(file), out: null, outUrl: null, error: '' });
@@ -168,6 +196,13 @@ export function createVend(street, products) {
   /** A player or picture for whatever this is; says so when the browser can't show it. */
   function media(blob, url, name) {
     const type = blob.type, e = ext(name);
+    // text is shown as text (never run); a PDF uses the browser's own viewer
+    if (/^(txt|md|markdown|html?|csv|tsv|json)$/.test(e)) {
+      const pre = el('pre', { class: 'textview' });
+      blob.slice(0, 6000).text().then((s) => { pre.textContent = s; });
+      return pre;
+    }
+    if (e === 'pdf') return el('iframe', { class: 'pdfview', src: url, title: `Preview of ${name}` });
     const no = () => el('p', { class: 'nopreview' }, el('b', {}, e.toUpperCase() || 'FILE'), el('span', {}, 'This browser can’t preview it. Download it to open it.'));
     const fallback = (node) => { node.addEventListener('error', () => node.replaceWith(no())); return node; };
     if (type.startsWith('image/') || /^(png|jpe?g|webp|avif|gif|bmp|svg|ico)$/.test(e)) return fallback(el('img', { src: url, alt: `Preview of ${name}` }));
@@ -178,6 +213,7 @@ export function createVend(street, products) {
 
   function bench(done) {
     const pane = el('div', { class: 'preview' });
+    const receipt = done ? el('div', { class: 'lcd' }) : null;
     const rows = new Map();
     function select(it) {
       current = it;
@@ -187,6 +223,14 @@ export function createVend(street, products) {
       pane.replaceChildren(
         media(blob, out ? it.outUrl : it.url, out ? it.out.name : it.file.name),
         el('p', {}, out ? `${fmtSize(it.file.size)} → ${fmtSize(blob.size)}${it.out.info ? ' · ' + it.out.info : ''}` : `${fmtSize(it.file.size)} · original`));
+      if (receipt) {
+        const cell = (k, v, cls = '') => el('div', { class: 'cell ' + cls }, el('small', {}, k), el('b', {}, v));
+        const diff = out ? Math.round((1 - blob.size / it.file.size) * 100) : 0;
+        receipt.replaceChildren(
+          cell('IN 入力', fmtSize(it.file.size)),
+          cell('OUT 出力', out ? fmtSize(blob.size) : '—'),
+          out ? (diff === 0 ? cell('SIZE 容量', 'SAME') : cell(diff > 0 ? 'SMALLER 軽量' : 'LARGER 増加', `${diff > 0 ? '−' : '+'}${Math.abs(diff)}%`, diff > 0 ? 'good' : 'warn')) : cell('STATUS', 'ERROR', 'warn'));
+      }
     }
     const list = el('ul', { class: 'files' }, items.map((it) => {
       const suffix = done && it.out ? ext(it.out.name) : '';
@@ -207,7 +251,7 @@ export function createVend(street, products) {
       return row;
     }));
     select(items.includes(current) ? current : items[0]);
-    return [list, pane];
+    return done ? [el('div', { class: 'stack' }, list, receipt), pane] : [list, pane];
   }
 
   function remove(it) {
@@ -221,13 +265,26 @@ export function createVend(street, products) {
     stage = 'load';
     street.lookAt('screen');
     const hasOptions = (tool.options || []).length > 0;
+    const [list, pane] = bench(false);
+    const sec = (en, jp) => el('h2', { class: 'sec' }, en, el('small', {}, jp));
+    const other = offers && offers.ids.length > 1
+      ? el('div', { class: 'offers', role: 'group', 'aria-label': 'What to do with it' }, offers.ids.map((id) => el('button', {
+        type: 'button', class: 'offer', 'aria-pressed': String(id === meta.id),
+        onclick: () => { if (id !== meta.id) { pending = items.map((i) => i.file); location.hash = `#/${id}`; } },
+      }, icon(id), offerName(id, offers.kind))))
+      : null;
     show('load',
       header(),
-      el('div', { class: 'bench' + (hasOptions ? '' : ' single') }, hasOptions ? controls.el : null, ...bench(false)),
+      other,
+      el('div', { class: 'bench two' },
+        el('div', { class: 'stack' },
+          el('div', { class: 'group files-group' }, sec(items.length > 1 ? `Files · ${items.length}` : 'File', '投入ファイル'), list),
+          hasOptions ? el('div', { class: 'group' }, sec('Settings', '設定'), controls.el) : null),
+        pane),
       el('div', { class: 'actions' },
-        el('button', { type: 'button', class: 'btn', onclick: start }, `Start ▶  ${items.length} file${items.length > 1 ? 's' : ''}`),
-        el('button', { type: 'button', class: 'btn ghost', onclick: () => input.click() }, '+ Add more'),
-        el('button', { type: 'button', class: 'btn ghost', onclick: ready }, 'Clear')));
+        el('button', { type: 'button', class: 'btn', onclick: start }, two('スタート', `Start · ${items.length} file${items.length > 1 ? 's' : ''}`)),
+        el('button', { type: 'button', class: 'btn ghost', onclick: () => input.click() }, two('追加', 'Add more')),
+        el('button', { type: 'button', class: 'btn ghost', onclick: ready }, two('取消', 'Clear'))));
     street.screen('スタートを押してね  PRESS START');
     const thumb = items[0];
     picture(thumb.file).then((p) => { if (stage === 'load' && items[0] === thumb) { street.load(p, ext(thumb.file.name).toUpperCase().slice(0, 4)); p?.close?.(); } });
@@ -247,7 +304,7 @@ export function createVend(street, products) {
     const count = el('p', { class: 'count' });
     bar.style.width = '0';
     status.textContent = 'inserting…';
-    show('spin', header(), count, title, el('div', { class: 'bar' }, bar), status);
+    show('spin', header(null, 2), ask(2, '処理中です。しばらくお待ちください', 'Working. Please keep this tab open'), count, title, el('div', { class: 'bar' }, bar), status);
     street.lookAt('spin');
     try {
       coin();
@@ -256,7 +313,7 @@ export function createVend(street, products) {
       street.setBusy(true);
       const started = performance.now();
       let halfway = false;
-      startWash(meta.id);
+      workStart(meta.id); duckMusic(Infinity);
       for (const [n, it] of items.entries()) {
         it.error = ''; it.out = null;
         if (it.outUrl) { URL.revokeObjectURL(it.outUrl); it.outUrl = null; }
@@ -285,7 +342,7 @@ export function createVend(street, products) {
           it.error = e?.message || String(e);
         }
         // quick jobs still take long enough to be watched
-        const from = reached, mark = performance.now(), left = Math.max(0, (n ? 1400 : 4200) - (mark - began));
+        const from = reached, mark = performance.now(), left = Math.max(0, (n ? 450 : 1500) - (mark - began));
         while (performance.now() - mark < left) {
           progress(from + (1 - from) * ((performance.now() - mark) / left));
           await wait(120);
@@ -293,7 +350,7 @@ export function createVend(street, products) {
         progress(1);
       }
     } finally {
-      stopWash();
+      workStop(); duckMusic(0);
       street.setBusy(false);
     }
 
@@ -311,9 +368,13 @@ export function createVend(street, products) {
     street.lookAt('tray');
     street.screen('ガコン！  KLANG!', 1);
     pon.say('ガコン！', 'Gakon! It is in the tray.', 'happy');
-    await street.dispense(meta.id, ext(first.out.name).toUpperCase(), p, () => { gakon(); setTimeout(finished, 600); });
+    await street.dispense(meta.id, ext(first.out.name).toUpperCase(), p, {
+      onRelease: release,
+      onHit: tray,
+      onSettle: () => { settle(); setTimeout(finished, 250); },
+    });
     p?.close?.();
-    await wait(900);
+    await wait(450);
     busy = false;
     taken();
   }
@@ -325,12 +386,12 @@ export function createVend(street, products) {
     const n = items.filter((i) => i.out).length;
     const failed = items.length - n;
     show('take',
-      header('Ready to take'),
+      header('Ready to take', 3),
       el('div', { class: 'bench single' }, ...bench(true)),
       el('div', { class: 'actions' },
-        el('button', { type: 'button', class: 'btn', onclick: take }, n > 1 ? `Download all (${n})` : 'Download'),
-        el('button', { type: 'button', class: 'btn ghost', onclick: () => { for (const i of items) { i.out = null; i.error = ''; } loaded(); } }, 'Change settings'),
-        el('button', { type: 'button', class: 'btn ghost', onclick: ready }, 'New files')));
+        el('button', { type: 'button', class: 'btn', onclick: take }, two('ダウンロード', n > 1 ? `Download all (${n})` : 'Download')),
+        el('button', { type: 'button', class: 'btn ghost', onclick: () => { for (const i of items) { i.out = null; i.error = ''; } loaded(); } }, two('設定を変える', 'Change settings')),
+        el('button', { type: 'button', class: 'btn ghost', onclick: ready }, two('新しいファイル', 'New files'))));
     street.screen('お受け取りください  TAKE IT');
     pon.say('できました！お受け取りください。ありがとうございました。', failed ? `${n} ready, ${failed} did not work. Preview and rename, then download.` : 'All done! Preview it, give it a new name, then download.', 'happy');
   }
@@ -352,8 +413,8 @@ export function createVend(street, products) {
     pon() { pon.again(); },
     take,
     slot() {
-      if (!tool || busy) return;
-      if (stage === 'pick') input.click();
+      if (busy) return;
+      if (!tool || stage === 'pick') input.click();
       else if (stage === 'load') start();
     },
     open(t, cfg) {
@@ -362,9 +423,10 @@ export function createVend(street, products) {
       controls = buildOptions(cfg.options);
       street.select(t.id);
       ready();
+      if (pending) { const files = pending; pending = null; add(files); }
     },
     close() {
-      tool = null; controls = null; stage = 'pick';
+      tool = null; controls = null; stage = 'pick'; offers = null; pending = null;
       forget();
       street.clearTray();
       street.select(null);

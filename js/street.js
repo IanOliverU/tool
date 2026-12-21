@@ -7,9 +7,18 @@ import { buildArchitecture } from './world/architecture.js';
 import { buildStalls } from './world/stalls.js';
 import { buildCity } from './world/city.js';
 import { buildProps } from './world/props.js';
+import { buildPeople } from './world/people.js';
 import { createPost } from './world/post.js';
 import { buildDeco } from './machine-deco.js';
 import { buildShow } from './show.js';
+import { createSeasons } from './seasons.js';
+import { createDaytime } from './daytime.js';
+import { F, SCREEN, WINDOW, TRAY } from './machine/layout.js';
+import { buildShell } from './machine/shell.js';
+import { buildHeader } from './machine/header.js';
+import { buildDeck } from './machine/deck.js';
+import { buildTray } from './machine/tray.js';
+import { buildSurround } from './machine/surround.js';
 
 const JP = '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif';
 const MONO = '"Geist Mono", ui-monospace, monospace';
@@ -70,17 +79,15 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
   const world = new T.Group();
   scene.add(world);
   buildArchitecture(world);
-  const animated = [buildStalls(world), buildCity(world), buildProps(world)].filter(Boolean);
+  const animated = [buildStalls(world), buildCity(world), buildProps(world), buildPeople(world, { T, scene, LAYOUT })].filter(Boolean);
   const sky = animated.find((a) => a.sky)?.sky;
   bake(world);
 
   /* ---------- the Kitbag machine ---------- */
-  // one quiet shell: warm ivory, black glass, brushed steel and a single vermilion accent
-  const enamel = std(0xd6cebd, { roughness: 0.55, metalness: 0.05 });
+  // built like its neighbours: a square cabinet, lit header, steel trim and printed labels
+  const enamel = std(0xded7c6, { roughness: 0.34, metalness: 0.2 });
   const dark = std(0x141210, { roughness: 0.35 });
   const chrome = std(0xaaa59c, { roughness: 0.3, metalness: 0.9 });
-  const accent = std(0xb0432c, { roughness: 0.45 });
-  const F = 0.35; // front face
   function rounded(x0, y0, w, h, r, path = new T.Shape()) {
     path.moveTo(x0 + r, y0);
     path.lineTo(x0 + w - r, y0); path.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + r);
@@ -89,30 +96,24 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
     path.lineTo(x0, y0 + r); path.quadraticCurveTo(x0, y0, x0 + r, y0);
     return path;
   }
-  const slab = (shape, depth, mat, z) => mesh(new T.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.012, bevelSegments: 4, curveSegments: 40 }), mat, 0, 0, z);
-  const front = rounded(-0.73, 0.06, 1.46, 2.17, 0.11);
-  front.holes.push(rounded(-0.24, 0.6, 0.48, 0.49, 0.05, new T.Path()));
-  front.holes.push(rounded(-0.44, 0.215, 0.88, 0.31, 0.07, new T.Path()));
-  slab(front, 0.08, enamel, F - 0.094);
-  box(1.44, 2.14, 0.3, enamel, 0, 1.15, -0.2);                        // back
-  for (const s of [-1, 1]) box(0.08, 2.1, 0.33, enamel, s * 0.69, 1.14, 0.1);
-  box(1.36, 0.08, 0.33, enamel, 0, 2.17, 0.1);
-  box(1.36, 0.06, 0.6, dark, 0, 0.03, 0);                             // plinth
-  const words = (w, h, x, y, rows, color = '#2a241d') => plane(w, h, new T.MeshBasicMaterial({
-    transparent: true, color: 0xcfc8ba,
-    map: tex(Math.round(w * 1600), Math.round(h * 1600), (g, cw, ch) => {
-      g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
-      rows.forEach(([text, size], i) => fit(g, text, cw / 2, (ch / rows.length) * (i + 0.5), cw * 0.96, size, JP));
-    }),
-  }), x, y, F + 0.002);
-  words(0.62, 0.16, 0, 2.045, [['道具  kitbag', 112]]);
-  box(0.09, 0.012, 0.004, accent, 0, 1.935, F + 0.002);
-  words(0.5, 0.05, 0, 0.13, [['取り出し口', 50]], '#6a6155');
+  const slab = (shape, depth, mat, z) => mesh(new T.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.006, bevelSegments: 2, curveSegments: 12 }), mat, 0, 0, z);
+
   const picks = [];
   const tag = (m, data) => { m.userData.pick = data; picks.push(m); return m; };
+  /** Shared toolbox for the modules in ./machine/. */
+  const label = (w, h, x, y, draw, { z = F + 0.003, lit = false, px = 1500 } = {}) => plane(w, h, new T.MeshBasicMaterial({
+    transparent: true, color: lit ? 0xeae3d6 : 0xbdb6a8, toneMapped: false,
+    map: tex(Math.round(w * px), Math.round(h * px), draw),
+  }), x, y, z);
+  const text = (g, t, x, y, max, size, color) => { g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, t, x, y, max, size, JP); };
+  const paint = (g, x, y, w, h, color) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+  const updaters = []; // per-frame callbacks: fn(t, busy, dt)
+  const onUpdate = (fn) => { updaters.push(fn); };
+  const kit = { scene, F, SCREEN, WINDOW, TRAY, enamel, dark, chrome, std, mesh, box, plane, cyl, rounded, slab, label, text, paint, tex, fit, JP, MONO, onUpdate, tag: null };
+  kit.tag = tag;
+  buildShell(kit); buildHeader(kit); buildDeck(kit); buildTray(kit); buildSurround(kit);
   // the big touchscreen; the real controls are an HTML layer pinned onto this rectangle
-  const SCREEN = { w: 1.24, h: 0.68, y: 1.47, z: F + 0.012 };
-  mesh(new T.ShapeGeometry(rounded(-0.655, SCREEN.y - 0.375, 1.31, 0.75, 0.04), 12), dark, 0, 0, F + 0.004);
+  mesh(new T.ShapeGeometry(rounded(-0.655, SCREEN.y - 0.375, 1.31, 0.75, 0.008), 4), dark, 0, 0, F + 0.004);
   plane(SCREEN.w, SCREEN.h, new T.MeshBasicMaterial({ color: 0x0e0b08 }), 0, SCREEN.y, F + 0.009);
   const panel = document.createElement('section');
   panel.id = 'screen';
@@ -125,17 +126,12 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
 
   /* ---------- the window: each kind of file gets its own show while it is processed ---------- */
   // tween is declared further down; the window only uses it once everything is running
-  const show = buildShow(scene, { F, tween: (...a) => tween(...a) });
-  // a thin steel frame around the window
-  const rim = rounded(-0.258, 0.582, 0.516, 0.526, 0.062);
-  rim.holes.push(rounded(-0.24, 0.6, 0.48, 0.49, 0.05, new T.Path()));
-  slab(rim, 0.006, chrome, F - 0.002);
-
+  const show = buildShow(scene, { F, kit, tween: (...a) => tween(...a) });
   // a small readout to the left of the window
   const lcd = document.createElement('canvas'); lcd.width = 340; lcd.height = 100;
   const lcdTex = new T.CanvasTexture(lcd); lcdTex.colorSpace = T.SRGBColorSpace; lcdTex.anisotropy = 8;
-  mesh(new T.ShapeGeometry(rounded(-0.65, 0.805, 0.34, 0.1, 0.03), 8), dark, 0, 0, F + 0.003);
-  plane(0.31, 0.091, new T.MeshBasicMaterial({ map: lcdTex, toneMapped: false, transparent: true }), -0.48, 0.855, F + 0.006);
+  mesh(new T.ShapeGeometry(rounded(-0.66, 0.8, 0.34, 0.11, 0.008), 4), dark, 0, 0, F + 0.003);
+  plane(0.31, 0.091, new T.MeshBasicMaterial({ map: lcdTex, toneMapped: false, transparent: true }), -0.49, 0.855, F + 0.006);
   function screen(text, progress) {
     if (progress != null) show.progress(progress);
     const g = lcd.getContext('2d');
@@ -149,21 +145,18 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
 
   // coin slot: a steel pill to the right of the window
   const slotGlow = std(0xb0432c, { emissive: 0xff7a48, emissiveIntensity: 0 });
-  tag(slab(rounded(0.42, 0.775, 0.1, 0.16, 0.05), 0.012, chrome, F), { slot: true });
-  tag(mesh(new T.TorusGeometry(0.034, 0.005, 10, 40), slotGlow, 0.47, 0.855, F + 0.03), { slot: true });
-  tag(box(0.01, 0.07, 0.008, dark, 0.47, 0.855, F + 0.029), { slot: true });
+  tag(slab(rounded(0.36, 0.72, 0.13, 0.17, 0.01), 0.012, chrome, F), { slot: true });
+  tag(mesh(new T.TorusGeometry(0.034, 0.005, 10, 40), slotGlow, 0.425, 0.82, F + 0.024), { slot: true });
+  tag(box(0.01, 0.07, 0.008, dark, 0.425, 0.82, F + 0.023), { slot: true });
+  label(0.12, 0.028, 0.425, 0.745, (g, w, h) => text(g, '硬貨投入口', w / 2, h / 2, w * 0.95, h * 0.8, '#201a14'), { z: F + 0.022 });
 
-  // the tray, a soft slot cut into the front
-  plane(0.9, 0.33, std(0x100d0a), 0, 0.37, 0.06);
-  box(0.9, 0.025, 0.36, dark, 0, 0.21, 0.24);
-  for (const s of [-1, 1]) box(0.02, 0.32, 0.34, dark, s * 0.45, 0.37, 0.23);
-  box(0.9, 0.02, 0.34, dark, 0, 0.535, 0.23);
   const trayLight = new T.PointLight(0xffd8a0, 0, 1.2, 1.5); trayLight.position.set(0, 0.45, 0.45); scene.add(trayLight);
 
   deco = buildDeco(scene, { tag });
 
   /* ---------- light ---------- */
-  scene.add(new T.HemisphereLight(0xc4b4d8, 0x5a3a26, 0.55));
+  const hemi = new T.HemisphereLight(0xc4b4d8, 0x5a3a26, 0.55);
+  scene.add(hemi);
   const sun = new T.DirectionalLight(0xffb372, 3.4);
   sun.position.copy(LAYOUT.sun).multiplyScalar(40);
   sun.castShadow = true;
@@ -181,6 +174,9 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
     scene.environmentIntensity = 0.5;
     pmrem.dispose();
   }
+  let post = null; // set below, once the camera exists
+  const time = createDaytime({ T, scene, renderer, sun, sky, getPost: () => post });
+  const seasons = createSeasons({ T, scene, renderer, world, sun, hemi, spill, sky, camera, getPost: () => post, time });
   // nothing big moves, so shadows are drawn only when something does
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
@@ -191,7 +187,6 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
   let mode = 'street';
   const YAW = 1.42;
   const clampYaw = (v) => Math.max(-YAW, Math.min(YAW, v));
-  let post = null;
   try { post = createPost(renderer, scene, camera); } catch (e) { console.warn('postprocessing unavailable', e); }
   let shake = 0;
   const TOP = 76; // room for the logo
@@ -308,10 +303,10 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
       g.fillStyle = '#4a3208'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, ext, 64, 68, 88, 46, MONO);
     });
     coinFace.material.needsUpdate = true;
-    const curve = new T.QuadraticBezierCurve3(new T.Vector3(0.62, 0.7, 1.35), new T.Vector3(0.52, 1.1, 0.85), new T.Vector3(0.47, 0.855, F + 0.075));
+    const curve = new T.QuadraticBezierCurve3(new T.Vector3(0.62, 0.7, 1.35), new T.Vector3(0.52, 1.1, 0.85), new T.Vector3(0.425, 0.82, F + 0.075));
     coin.visible = true; coin.scale.setScalar(1);
-    await tween(750, (k) => { curve.getPoint(k, coin.position); coin.rotation.y = k * Math.PI * 2; });
-    await tween(260, (k) => { coin.position.z = F + 0.075 - k * 0.1; coin.scale.setScalar(1 - k * 0.35); });
+    await tween(480, (k) => { curve.getPoint(k, coin.position); coin.rotation.y = k * Math.PI * 2; });
+    await tween(170, (k) => { coin.position.z = F + 0.075 - k * 0.1; coin.scale.setScalar(1 - k * 0.35); });
     coin.visible = false;
   }
 
@@ -327,19 +322,62 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
     item = null;
     trayLight.intensity = 0;
   }
+  /**
+   * Plays a small rigid-body drop: gravity, bounces off the tray floor and walls, a tumble and a settle.
+   * The path is worked out ahead in fixed steps, then replayed against the clock.
+   */
+  function plan(width) {
+    const G = 11, FLOOR = 0.236, LIMIT = 0.41 - width / 2;
+    let x = (Math.random() - 0.5) * 0.1, y = 0.5, z = 0.19;
+    let vx = (Math.random() - 0.5) * 0.7, vy = 0, vz = 0.5;
+    let rz = (Math.random() - 0.5) * 0.7, wz = (Math.random() - 0.5) * 9, rx = 0.1, wx = -1.4;
+    const frames = [], hits = [];
+    const dt = 1 / 120;
+    let rest = 0;
+    for (let i = 0; i < 360 && rest < 24; i++) {
+      vy -= G * dt; x += vx * dt; y += vy * dt; z += vz * dt; rz += wz * dt; rx += wx * dt;
+      if (z > 0.3) { z = 0.3; vz *= -0.2; }
+      if (z < 0.14) { z = 0.14; vz = Math.abs(vz) * 0.2; }
+      if (Math.abs(x) > LIMIT) { x = Math.sign(x) * LIMIT; vx *= -0.45; wz += vx * 3; hits.push({ at: i * dt, power: Math.min(1, Math.abs(vx) * 1.6) * 0.5 }); }
+      if (y < FLOOR) {
+        const power = Math.min(1, Math.abs(vy) / 2.4);
+        y = FLOOR;
+        if (Math.abs(vy) > 0.35) { hits.push({ at: i * dt, power }); vy = -vy * 0.38; vx *= 0.7; wz = wz * -0.45 + (Math.random() - 0.5) * 2.5; wx *= -0.4; }
+        else { vy = 0; vx *= 0.8; wz *= 0.8; wx *= 0.8; }
+        rest = Math.abs(vy) < 0.05 && Math.abs(vx) < 0.05 ? rest + 1 : 0;
+        // tipping back towards flat
+        rz += (0 - rz) * 0.09; rx += (-0.1 - rx) * 0.09;
+      }
+      frames.push([x, y, z, rx, rz]);
+    }
+    return { frames, hits, length: frames.length * dt };
+  }
   /** Drops the tool's object into the tray. `picture` is an optional ImageBitmap of the result. */
-  async function dispense(kind, ext, picture, onLand) {
+  async function dispense(kind, ext, picture, { onRelease, onHit, onSettle } = {}) {
     clearTray();
     item = show.serve(kind, ext, picture);
     item.traverse((o) => { if (o.isMesh) tag(o, { item: true }); });
     item.scale.setScalar(1.08);
-    item.position.set(0, 0.3, 0.2);
+    const sim = plan(0.3 * 1.08);
+    const first = sim.frames[0];
+    item.position.set(first[0], first[1], first[2]);
     scene.add(item);
     trayLight.intensity = 1.1;
-    await tween(420, (k) => { item.position.y = 0.3 - 0.064 * k * k; item.position.z = 0.2 + 0.1 * k; item.rotation.z = (1 - k) * 0.5; });
-    shake = reduce ? 0 : 1;
-    onLand?.();
-    await tween(340, (k) => { item.position.y = 0.236 + Math.sin(k * Math.PI) * 0.02; item.rotation.x = -0.12 * k; });
+    onRelease?.();
+    let fired = 0;
+    await tween(Math.max(300, sim.length * 1000), (k) => {
+      const at = k * sim.length;
+      const f = sim.frames[Math.min(sim.frames.length - 1, Math.floor(at * 120))];
+      item.position.set(f[0], f[1], f[2]);
+      item.rotation.set(f[3], 0, f[4]);
+      while (fired < sim.hits.length && sim.hits[fired].at <= at) {
+        const hit = sim.hits[fired++];
+        if (fired === 1) shake = reduce ? 0 : 1;
+        onHit?.(hit.power);
+      }
+    });
+    while (fired < sim.hits.length) onHit?.(sim.hits[fired++].power);
+    onSettle?.();
   }
 
   /* ---------- loop ---------- */
@@ -353,7 +391,7 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
       if (k === 1) { tweens.delete(t); t.done(); }
     }
     // while converting, draw less often so the work gets the processor
-    if (busy && !tweens.size && !drag && now - last < 32) return;
+
     const step = last ? Math.min(4, (now - last) / 16.7) : 1;
     last = now;
     const ease = Math.min(1, 0.09 * step);
@@ -369,6 +407,8 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
     if (tweens.size) renderer.shadowMap.needsUpdate = true;
     if (!reduce) for (const a of animated) a.update?.(now / 1000);
     show.update(reduce ? 0 : now / 1000, reduce ? 1 : step / 60);
+    for (const u of updaters) u(reduce ? 0 : now / 1000, busy, step / 60);
+    seasons.update(reduce ? 0 : now / 1000, step / 60, busy);
     deco.update(reduce ? 0 : now / 1000, busy, view.k);
     if (post) post.render(now / 1000); else renderer.render(scene, camera);
     // a slower graphics chip gets the lighter look
@@ -389,6 +429,8 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
     dispense,
     clearTray,
     panel,
+    seasons,
+    time,
     select(id) { show.use(id); selected = id; mode = id ? 'screen' : 'street'; if (id) view.want = 0; },
     setBusy(v) { busy = v; show.cook(v); post?.setQuality?.(v ? 'low' : quality); renderer.shadowMap.needsUpdate = true; },
     lookAt(shot) { mode = selected ? shot : 'street'; },

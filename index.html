@@ -9,9 +9,29 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* preloader: inline so it paints before anything else. Minimal: mark, name, one thin line. */
+#loader{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#0c0906;color:#f6efe0;transition:opacity .6s ease,visibility .6s}
+#loader.done{opacity:0;visibility:hidden;pointer-events:none}
+#loader .ld{display:flex;flex-direction:column;align-items:center;gap:18px}
+#loader .stamp{width:56px;height:56px;display:grid;place-items:center;border-radius:10px;background:#d2502f;color:#fff;font:700 34px/1 "Noto Sans JP",sans-serif;animation:ld-in .5s ease both}
+#loader .word{font:700 15px/1 "Geist Mono",ui-monospace,monospace;letter-spacing:.32em;text-indent:.32em;color:#cfc4ae}
+#loader .line{width:120px;height:1px;background:#2a2118;overflow:hidden}
+#loader .fill{display:block;height:100%;width:0;background:#e8b866;transition:width .4s ease}
+@keyframes ld-in{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){#loader .stamp{animation:none}#loader{transition:none}}
+</style>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/daytime.css">
 </head>
 <body>
+<div id="loader" role="status" aria-label="Loading">
+  <div class="ld">
+    <div class="stamp" aria-hidden="true">道</div>
+    <div class="word">KITBAG</div>
+    <div class="line" aria-hidden="true"><span class="fill" id="ld-fill"></span></div>
+  </div>
+</div>
 <canvas id="room" aria-hidden="true"></canvas>
 <canvas id="bg" aria-hidden="true"></canvas>
 <div class="scan" aria-hidden="true"></div>
@@ -23,8 +43,20 @@
   </div>
   <a class="logo" href="#/" aria-label="Kitbag home"><span class="hanko" aria-hidden="true">道</span>kitbag<small>道 具 袋</small></a>
   <div class="top-r">
+    <div class="season" id="season-wrap">
+      <button id="season" class="icon-btn" aria-haspopup="true" aria-expanded="false" title="Season / 季節"><span id="season-kanji" lang="ja">桜</span></button>
+      <div class="season-pop" id="season-pop" role="menu" hidden></div>
+    </div>
+    <div class="daytime" id="time-wrap">
+      <button id="time" class="icon-btn" aria-haspopup="true" aria-expanded="false" aria-controls="time-pop" title="Time of day / 時間帯" aria-label="Time of day"></button>
+      <div class="time-pop" id="time-pop" role="menu" aria-label="Time of day / 時間帯" hidden></div>
+    </div>
     <button id="sound" class="icon-btn" aria-pressed="false" title="Toggle sound">
-      <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true"><polyline id="wave" points="0,5 4,5 8,5 12,5 16,5 20,5 26,5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="none"/>
+        <g id="waves"><path d="M15.2 9.2a4 4 0 0 1 0 5.6"/><path d="M17.9 6.6a7.6 7.6 0 0 1 0 10.8"/></g>
+        <path id="mute" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>
+      </svg>
     </button>
   </div>
 </header>
