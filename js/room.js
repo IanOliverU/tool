@@ -240,7 +240,7 @@ export async function createRoom(canvas, { onPick, onHover } = {}) {
   }
 
   const clock = new T.Clock();
-  let raf = 0;
+  let raf = 0, settle = 0, running = false;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function frame() {
@@ -264,14 +264,17 @@ export async function createRoom(canvas, { onPick, onHover } = {}) {
     for (let i = 0; i < N; i++) { p[i * 3 + 1] += Math.sin(t + i) * 0.0006 + 0.0007; p[i * 3] += Math.cos(t * 0.5 + i) * 0.0005; if (p[i * 3 + 1] > 3.7) p[i * 3 + 1] = 0; }
     dustGeo.attributes.position.needsUpdate = true;
     if (composer) composer.render(); else renderer.render(scene, camera);
+    // while a tool is open the room freezes (after it has settled) so conversions get all the CPU/GPU
+    if (disabled && --settle <= 0) { running = false; return; }
     if (!reduce || !raf) raf = requestAnimationFrame(frame);
   }
-  frame();
+  function start() { if (!running) { running = true; clock.getDelta(); frame(); } }
+  start();
 
   return {
     stations: STATIONS,
     focus(id) { focused = id; },
-    setDisabled(v) { disabled = v; if (v) { hovered = null; document.body.style.cursor = ''; } },
+    setDisabled(v) { disabled = v; if (v) { hovered = null; document.body.style.cursor = ''; settle = 30; } else start(); },
     renderer,
   };
 }
