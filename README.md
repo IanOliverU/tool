@@ -12,6 +12,21 @@ An all-around, privacy-first toolkit that runs **entirely in your browser** — 
 
 The home page is a 3D Akihabara electronics shop (Three.js, built from primitives): hover a gadget on the counter and click it to open that tool — copier = BG remover, photo printer = image, cassette deck = MP3, turntable = FLAC, VCR = video. Falls back to a flat page if WebGL isn't available.
 
+## How the 3D shop is made
+
+Same pipeline as pro web-3D sites: model in Blender → export GLB → compress → load in Three.js.
+
+```bash
+pip install bpy numpy pillow                       # Blender as a Python module
+python3 tools/make_textures.py /tmp/tex             # tileable albedo+normal maps, posters, stickers
+TEX=/tmp/tex OUT=/tmp/shop_raw.glb python3 tools/build_shop.py    # models the shop (beveled hard-surface parts)
+npx gltf-transform optimize /tmp/shop_raw.glb assets/shop.glb \
+  --compress draco --texture-compress webp --texture-size 1024 \
+  --join false --flatten false --simplify false --instance false --palette false
+```
+
+`js/room.js` loads `assets/shop.glb`, lights it (sun through the modelled blind slats, neon point lights, bloom) and animates named nodes (`mp3_reel_a`, `flac_record`, `bgremove_bar`, …).
+
 ## Run it
 
 No build step. Serve the folder with any static server:

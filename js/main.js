@@ -69,7 +69,7 @@ let room = null;
 try {
   await Promise.race([document.fonts.load('700 40px "Noto Sans JP"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
   const { createRoom } = await import('./room.js');
-  room = createRoom($('#room'), {
+  room = await createRoom($("#room"), {
     onPick: (id) => { location.hash = `#/${id}`; },
     onHover: (id) => {
       const t = TOOLS.find((x) => x.id === id);
