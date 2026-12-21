@@ -1,0 +1,32 @@
+/* time of day switch: same round button as the season one, with a three-column popover */
+.daytime { position: relative; }
+.daytime[hidden] { display: none; }
+.top-r #time { width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  color: #f6efe0; background: radial-gradient(120% 120% at 30% 20%, rgba(255,244,225,.16), rgba(14,11,8,.7) 70%); border: 1px solid rgba(255,244,225,.34);
+  box-shadow: 0 4px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.14); backdrop-filter: blur(8px); transition: transform .12s, border-color .15s, box-shadow .15s; }
+.top-r #time:hover { border-color: rgba(255,244,225,.75); transform: translateY(-1px); }
+.top-r #time:active { transform: scale(.94); }
+.top-r #time:focus-visible { outline: 2px solid #e8b866; outline-offset: 2px; }
+.top-r #time[aria-expanded="true"] { border-color: #e8b866; box-shadow: 0 0 0 3px rgba(232,184,102,.22), 0 4px 14px rgba(0,0,0,.45); }
+.top-r #time svg, .time-pop svg { display: block; }
+
+.time-pop { position: absolute; top: calc(100% + 10px); right: -54px; z-index: 20; display: grid; grid-template-columns: repeat(3, 76px); gap: 6px; padding: 8px;
+  border-radius: 16px; background: rgba(16,12,8,.92); border: 1px solid rgba(255,244,225,.2); box-shadow: 0 14px 34px rgba(0,0,0,.55); backdrop-filter: blur(6px);
+  max-height: calc(100dvh - 90px); overflow-y: auto; }
+.time-pop[hidden] { display: none; }
+.time-pop button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 4px 7px; border-radius: 12px; border: 1px solid transparent;
+  background: none; color: #cfc4ae; cursor: pointer; font: inherit; }
+.time-pop button .ico { display: grid; place-items: center; line-height: 0; }
+.time-pop button .ico svg { width: 26px; height: 26px; }
+.time-pop button b { font: 700 14px/1 "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif; white-space: nowrap; }
+.time-pop button small { font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+.time-pop button:hover { background: rgba(255,244,225,.08); color: #f6efe0; }
+.time-pop button:focus-visible { outline: 2px solid #e8b866; outline-offset: -2px; }
+.time-pop button[aria-checked="true"] { background: rgba(232,184,102,.16); border-color: rgba(232,184,102,.7); color: #fff; }
+
+@media (max-width: 699px) {
+  /* three round buttons have to clear the logo */
+  .top-r { gap: 6px; }
+  .top-r #season, .top-r #sound, .top-r #time { width: 36px; height: 36px; min-width: 36px; }
+  .time-pop { right: -44px; grid-template-columns: repeat(3, 70px); gap: 4px; }
+}

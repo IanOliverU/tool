@@ -166,6 +166,8 @@ uniform sampler2D tColor, tDepth, tGather;
 uniform vec2 uSize;
 uniform vec3 uSunDir;
 uniform float uFx, uAo, uHaze, uShafts;
+// time of day tints (js/daytime.js)
+uniform vec3 uHazeCool, uHazeWarm, uSunCol;
 
 /* Upsample the half-res buffer without bleeding across depth edges. */
 vec3 gathered(float z) {
@@ -211,14 +213,14 @@ void main() {
   haze = min(haze, 0.72);
   if (sky) haze *= 0.5 * (1.0 - smoothstep(0.0, 0.35, dir.y));
   float warm = pow(clamp(toSun * 0.5 + 0.5, 0.0, 1.0), 2.0);
-  vec3 hazeColor = mix(vec3(0.22, 0.17, 0.2), vec3(0.95, 0.52, 0.24), warm);
+  vec3 hazeColor = mix(uHazeCool, uHazeWarm, warm);
   c = mix(c, hazeColor, haze);
 
   // forward scattering, with a floor so shafts still read when the sun is behind the viewer
   float gg = 0.55;
   float hg = (1.0 - gg * gg) / pow(1.0 + gg * gg - 2.0 * gg * toSun, 1.5);
   float phase = 0.4 + 0.3 * hg;
-  vec3 sunColor = vec3(1.0, 0.6, 0.28);
+  vec3 sunColor = uSunCol;
   c += sunColor * uShafts * (g.y * phase * 0.022 + g.z * 0.35);
 
   gl_FragColor = vec4(c, 1.0);
@@ -367,6 +369,7 @@ export function createPost(renderer, scene, camera) {
     ...view, uSunDir: sunDir,
     tColor: u(null), tDepth: u(null), tGather: u(null), uSize: u(new T.Vector2()),
     uFx: u(1), uAo: u(0.9), uHaze: u(0.011), uShafts: u(1),
+    uHazeCool: u(new T.Vector3(0.22, 0.17, 0.2)), uHazeWarm: u(new T.Vector3(0.95, 0.52, 0.24)), uSunCol: u(new T.Vector3(1.0, 0.6, 0.28)),
   });
   const down = material(DOWN, { tSrc: u(null), uTexel: u(new T.Vector2()), uFirst: u(0), uExposure: u(1) });
   const up = material(UP, { tSrc: u(null), uTexel: u(new T.Vector2()) }, { blending: T.AdditiveBlending, transparent: true });
@@ -519,7 +522,8 @@ export function createPost(renderer, scene, camera) {
 
   return {
     /** Live tuning knobs, each { value }. */
-    params: { ao: composite.uniforms.uAo, haze: composite.uniforms.uHaze, shafts: composite.uniforms.uShafts, bloom: final.uniforms.uBloom },
+    params: { ao: composite.uniforms.uAo, haze: composite.uniforms.uHaze, shafts: composite.uniforms.uShafts, bloom: final.uniforms.uBloom,
+      sunDir, hazeCool: composite.uniforms.uHazeCool, hazeWarm: composite.uniforms.uHazeWarm, sunCol: composite.uniforms.uSunCol },
     render(seconds = 0) {
       if (disposed) return;
       if (!broken) {
