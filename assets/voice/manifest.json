@@ -1,0 +1,162 @@
+{
+ "背景を消しています。少々お待ちください。": {
+  "file": "pon-01.ogg",
+  "duration": 3.2,
+  "en": "Clearing the background! The first time I fetch my cutting tools, so give me a moment."
+ },
+ "写真を現像しています。少々お待ちください。": {
+  "file": "pon-02.ogg",
+  "duration": 3.47,
+  "en": "Developing your picture. Please keep this tab open."
+ },
+ "テープを巻いています。少々お待ちください。": {
+  "file": "pon-03.ogg",
+  "duration": 3.15,
+  "en": "Winding the tape. Please keep this tab open."
+ },
+ "レコードに針を落とします。少々お待ちください。": {
+  "file": "pon-04.ogg",
+  "duration": 3.72,
+  "en": "Needle down! Please keep this tab open."
+ },
+ "フィルムを回しています。少々お待ちください。": {
+  "file": "pon-05.ogg",
+  "duration": 3.28,
+  "en": "Rolling the film. Big videos take a while, so keep this tab open."
+ },
+ "背景を消します。写真を入れてください。": {
+  "file": "pon-06.ogg",
+  "duration": 3.02,
+  "en": "Background Remover: I cut the background out of your photo. Drop one or more photos into the machine."
+ },
+ "画像を変換します。形式を選んで、画像を入れてください。": {
+  "file": "pon-07.ogg",
+  "duration": 4.74,
+  "en": "Image Converter: change pictures to PNG, JPG, WEBP and more. Pick a format, then drop your pictures in."
+ },
+ "エムピースリーに変換します。ファイルを入れてください。": {
+  "file": "pon-08.ogg",
+  "duration": 3.77,
+  "en": "MP3 Converter: audio or video goes in, MP3 comes out. You can choose the bitrate and the sample rate in Hz."
+ },
+ "フラックを変換します。ファイルを入れてください。": {
+  "file": "pon-09.ogg",
+  "duration": 3.26,
+  "en": "FLAC Converter: turn FLAC files into MP3, WAV, OGG, M4A or AIFF. Pick a format, then drop your files in."
+ },
+ "動画を変換します。大きい動画は少し時間がかかります。": {
+  "file": "pon-10.ogg",
+  "duration": 4.84,
+  "en": "Video Converter: change the format or size of a video. Big videos take a while."
+ },
+ "ファイルは端末の外に出ません。安心してください。": {
+  "file": "pon-11.ogg",
+  "duration": 4.14,
+  "en": "A promise: your files never leave your device. Everything happens right here."
+ },
+ "ファイルはどこにでもドラッグできます。": {
+  "file": "pon-12.ogg",
+  "duration": 2.57,
+  "en": "Tip: you can drop a file anywhere on the page, or paste a screenshot."
+ },
+ "ダウンロードの前に、名前を変えられます。": {
+  "file": "pon-13.ogg",
+  "duration": 2.92,
+  "en": "Tip: you can preview and rename every file before you download it."
+ },
+ "何個でも一緒に入れられます。": {
+  "file": "pon-14.ogg",
+  "duration": 1.89,
+  "en": "Put in several files at once. I will work through them one by one."
+ },
+ "左と右を見てください。いい夕方ですね。": {
+  "file": "pon-15.ogg",
+  "duration": 3.4,
+  "en": "Look left and right. Drag the street, or use your arrow keys."
+ },
+ "どちらにしますか？": {
+  "file": "pon-16.ogg",
+  "duration": 1.14,
+  "en": "Which one would you like?"
+ },
+ "おはようございます！道具を選んでください。": {
+  "file": "pon-17.ogg",
+  "duration": 3.12,
+  "en": "Hi, I'm Pon, and this is my machine! Pick a category on the screen to begin."
+ },
+ "こんにちは！道具を選んでください。": {
+  "file": "pon-18.ogg",
+  "duration": 2.59,
+  "en": "Hi, I'm Pon, and this is my machine! Pick a category on the screen to begin."
+ },
+ "こんばんは！道具を選んでください。": {
+  "file": "pon-19.ogg",
+  "duration": 2.62,
+  "en": "Hi, I'm Pon, and this is my machine! Pick a category on the screen to begin."
+ },
+ "このファイルは使えません。": {
+  "file": "pon-20.ogg",
+  "duration": 1.57,
+  "en": "Oh! This tool can't take that kind of file. Try another one."
+ },
+ "受け取りました。スタートを押してください。": {
+  "file": "pon-21.ogg",
+  "duration": 2.82,
+  "en": "Got it! Check the preview, rename if you like, then press Start."
+ },
+ "半分できました。もう少しです。": {
+  "file": "pon-22.ogg",
+  "duration": 2.42,
+  "en": "Halfway there. Just a little more!"
+ },
+ "申し訳ありません。返却します。": {
+  "file": "pon-23.ogg",
+  "duration": 2.53,
+  "en": "Oh no, the machine gave your coin back. The message by the file says what went wrong."
+ },
+ "ガコン！": {
+  "file": "pon-24.ogg",
+  "duration": 0.68,
+  "en": "Gakon! It is in the tray."
+ },
+ "できました！お受け取りください。ありがとうございました。": {
+  "file": "pon-25.ogg",
+  "duration": 4.14,
+  "en": "All done! Preview it, give it a new name, then download."
+ },
+ "おはようございます！ファイルを入れてください。": {
+  "file": "pon-26.ogg",
+  "duration": 2.97,
+  "en": "Hi, I'm Pon! Drop any file in and I'll work out what it is."
+ },
+ "こんにちは！ファイルを入れてください。": {
+  "file": "pon-27.ogg",
+  "duration": 2.48,
+  "en": "Hi, I'm Pon! Drop any file in and I'll work out what it is."
+ },
+ "こんばんは！ファイルを入れてください。": {
+  "file": "pon-28.ogg",
+  "duration": 2.5,
+  "en": "Hi, I'm Pon! Drop any file in and I'll work out what it is."
+ },
+ "書類を書き写しています。少々お待ちください。": {
+  "file": "pon-29.ogg",
+  "duration": 3.48,
+  "en": "Copying your document. Just a moment."
+ },
+ "表を並べ替えています。少々お待ちください。": {
+  "file": "pon-30.ogg",
+  "duration": 3.34,
+  "en": "Arranging your table. Just a moment."
+ },
+ "書類を変換します。ファイルを入れてください。": {
+  "file": "pon-31.ogg",
+  "duration": 3.13,
+  "en": "Document Converter: TXT, Markdown, HTML or Word goes in; PDF, text or a web page comes out."
+ },
+ "表を変換します。ファイルを入れてください。": {
+  "file": "pon-32.ogg",
+  "duration": 3.04,
+  "en": "Table Converter: CSV, TSV and JSON, turned into each other."
+ }
+}

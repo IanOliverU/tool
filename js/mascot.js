@@ -2,6 +2,9 @@
 // with English subtitles.
 import { el, sound } from './ui.js';
 import { pip } from './sounds.js';
+import { duckMusic } from './music.js';
+import { createPonClips } from './ponclips.js';
+import { createPonVoice } from './ponvoice.js';
 
 const INK = '#2a211b';
 const ART = `<svg viewBox="0 0 240 262" aria-hidden="true">
@@ -71,30 +74,24 @@ export function createMascot({ onSay, onTalk } = {}) {
 
   let line = ['', ''], typer = 0, touched = false;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const synth = window.speechSynthesis;
+  const voice = createPonVoice(); // only used for a line that has no recorded clip
 
+  const clips = createPonClips();
   let typing = false, speaking = false, turn = 0, timer = 0;
   const tell = () => onTalk?.(typing || speaking);
-  /** A small, high, friendly Japanese voice. Without one on this computer, just a soft "pi-po". */
-  function speak(words) {
-    synth?.cancel();
+  /** Pon babbles the line in a cute voice (see ponvoice.js). With sound off, nothing plays. */
+  function speak(words, mood) {
+    voice.stop(); clips.stop();
     clearTimeout(timer);
     speaking = false;
     const mine = ++turn;
     if (!sound.on || !touched) return tell();
-    const voice = synth && japaneseVoice();
-    if (!voice) { pip(); return tell(); }
-    const u = new SpeechSynthesisUtterance(words);
-    Object.assign(u, { voice, lang: 'ja-JP', pitch: 1.85, rate: 1.04, volume: 0.75 });
-    u.onstart = () => { if (mine === turn) { speaking = true; tell(); } };
-    u.onend = u.onerror = () => { if (mine === turn) { speaking = false; tell(); } };
-    timer = setTimeout(() => synth.speak(u), 120);
-  }
-
-  function japaneseVoice() {
-    const all = synth.getVoices().filter((v) => v.lang.toLowerCase().startsWith('ja'));
-    const local = all.filter((v) => v.localService);
-    return local.find((v) => /haruka|ayumi|sayaka|kyoko|nanami/i.test(v.name)) || local[0] || all[0];
+    // a recorded clip if there is one for this exact line, else the synthesized babble
+    const seconds = clips.say(words) || voice.say(words, mood);
+    if (!seconds) { pip(); return tell(); }
+    duckMusic(seconds + 0.4);
+    speaking = true; tell();
+    timer = setTimeout(() => { if (mine === turn) { speaking = false; tell(); } }, seconds * 1000);
   }
 
   function say(japanese, english, mood = 'talk') {
@@ -104,7 +101,7 @@ export function createMascot({ onSay, onTalk } = {}) {
     jp.textContent = japanese;
     spoken.textContent = english;
     bubble.hidden = false;
-    speak(japanese);
+    speak(japanese, mood);
     onSay?.(japanese, english);
     if (reduce) { text.textContent = english; return; }
     typing = true; tell();
@@ -120,10 +117,10 @@ export function createMascot({ onSay, onTalk } = {}) {
   const again = () => { touched = true; say(line[0], line[1], root.dataset.mood); };
   art.onclick = again;
   // browsers only let a page speak after it has been touched: the first touch hears the current line
-  const wake = () => { if (!touched) { touched = true; speak(line[0]); } };
+  const wake = () => { if (!touched) { touched = true; speak(line[0], root.dataset.mood); } };
   addEventListener('pointerdown', wake, { capture: true });
   addEventListener('keydown', wake, { capture: true });
   /** Small, along the bottom, while you are using the screen. */
   const compact = (v) => root.classList.toggle('compact', v);
-  return { say, again, compact, hush: () => synth?.cancel() };
+  return { say, again, compact, hush: () => { voice.stop(); clips.stop(); } };
 }
