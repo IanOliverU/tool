@@ -10,6 +10,8 @@ An all-around, privacy-first toolkit that runs **entirely in your browser** — 
 | **FLAC** | FLAC (or any audio) → MP3 · WAV · OGG · M4A · AIFF, with sample-rate control. |
 | **Video** | MP4 · MOV · MKV · WEBM · AVI · GIF, or extract MP3 audio. Resolution + quality. |
 
+The home page is a 3D Akihabara electronics shop (Three.js, built from primitives): hover a gadget on the counter and click it to open that tool — copier = BG remover, photo printer = image, cassette deck = MP3, turntable = FLAC, VCR = video. Falls back to a flat page if WebGL isn't available.
+
 ## Run it
 
 No build step. Serve the folder with any static server:

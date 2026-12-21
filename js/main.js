@@ -64,9 +64,10 @@ function say(jp, en) {
   let i = 0;
   typer = setInterval(() => { enEl.textContent = en.slice(0, ++i); if (i >= en.length) clearInterval(typer); }, 28);
 }
-const WELCOME = ['いらっしゃいませ！道具を選んでね。', 'Welcome in! Pick a station to get started.'];
+const WELCOME = ['いらっしゃいませ！秋葉原の道具屋へようこそ。', 'Welcome to the shop! Pick a gadget to get started.'];
 let room = null;
 try {
+  await Promise.race([document.fonts.load('700 40px "Noto Sans JP"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
   const { createRoom } = await import('./room.js');
   room = createRoom($('#room'), {
     onPick: (id) => { location.hash = `#/${id}`; },
