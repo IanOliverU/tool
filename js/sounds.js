@@ -121,6 +121,12 @@ export function stopWash() {
   w.source.stop(t + 0.3);
 }
 
+/** The shared audio context and master gain, for the background music (null while sound is off or unavailable). */
+export function audioBus() {
+  const c = audio();
+  return c ? { ctx: c, master } : null;
+}
+
 /** How loud the machine is right now (0..1), for checking. */
 export function level() {
   if (!meter) return 0;
