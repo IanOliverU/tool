@@ -773,3 +773,6 @@ body.has-street .foot { display: none; }
 #screen .preview .player .volume::-moz-range-thumb { border-radius: 50%; background: #2a211b; }
 #screen .preview .player { margin: auto 0 0; }
 #screen .preview .player + p { margin-bottom: auto; }
+
+/* an open season or time menu sits above the machine screen */
+.top:has([aria-expanded="true"]) { z-index: 9; }

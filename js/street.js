@@ -13,6 +13,7 @@ import { buildDeco } from './machine-deco.js';
 import { buildShow } from './show.js';
 import { createSeasons } from './seasons.js';
 import { createDaytime } from './daytime.js';
+import { buildNight } from './world/night.js';
 import { F, SCREEN, WINDOW, TRAY } from './machine/layout.js';
 import { buildShell } from './machine/shell.js';
 import { buildHeader } from './machine/header.js';
@@ -50,7 +51,10 @@ const card = (w, h, bg, fg, rows) => tex(w, h, (g) => {
   for (const [text, s] of rows) { fit(g, text, w / 2, y + s * 0.65, w * 0.9, s, JP); y += s * 1.3; }
 });
 
-export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
+/** Hands the page back for a moment, so the loader can paint and a click is answered while the street is built. */
+const breathe = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
+
+export async function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
@@ -78,10 +82,14 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
   /* ---------- the world around the machine ---------- */
   const world = new T.Group();
   scene.add(world);
-  buildArchitecture(world);
-  const animated = [buildStalls(world), buildCity(world), buildProps(world), buildPeople(world, { T, scene, LAYOUT })].filter(Boolean);
+  buildArchitecture(world); await breathe();
+  const stalls = buildStalls(world); await breathe();
+  const city = buildCity(world); await breathe();
+  const props = buildProps(world); await breathe();
+  const people = buildPeople(world, { T, scene, LAYOUT }); await breathe();
+  const animated = [stalls, city, props, people].filter(Boolean);
   const sky = animated.find((a) => a.sky)?.sky;
-  bake(world);
+  bake(world); await breathe();
 
   /* ---------- the Kitbag machine ---------- */
   // built like its neighbours: a square cabinet, lit header, steel trim and printed labels
@@ -111,7 +119,7 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
   const onUpdate = (fn) => { updaters.push(fn); };
   const kit = { scene, F, SCREEN, WINDOW, TRAY, enamel, dark, chrome, std, mesh, box, plane, cyl, rounded, slab, label, text, paint, tex, fit, JP, MONO, onUpdate, tag: null };
   kit.tag = tag;
-  buildShell(kit); buildHeader(kit); buildDeck(kit); buildTray(kit); buildSurround(kit);
+  for (const part of [buildShell, buildHeader, buildDeck, buildTray, buildSurround]) { part(kit); await breathe(); }
   // the big touchscreen; the real controls are an HTML layer pinned onto this rectangle
   mesh(new T.ShapeGeometry(rounded(-0.655, SCREEN.y - 0.375, 1.31, 0.75, 0.008), 4), dark, 0, 0, F + 0.004);
   plane(SCREEN.w, SCREEN.h, new T.MeshBasicMaterial({ color: 0x0e0b08 }), 0, SCREEN.y, F + 0.009);
@@ -153,6 +161,7 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
   const trayLight = new T.PointLight(0xffd8a0, 0, 1.2, 1.5); trayLight.position.set(0, 0.45, 0.45); scene.add(trayLight);
 
   deco = buildDeco(scene, { tag });
+  await breathe();
 
   /* ---------- light ---------- */
   const hemi = new T.HemisphereLight(0xc4b4d8, 0x5a3a26, 0.55);
@@ -175,7 +184,8 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
     pmrem.dispose();
   }
   let post = null; // set below, once the camera exists
-  const time = createDaytime({ T, scene, renderer, sun, sky, getPost: () => post });
+  const night = buildNight(scene, [...stalls.lanterns, ...(props.userData.lanterns ?? [])]);
+  const time = createDaytime({ T, scene, renderer, sun, sky, getPost: () => post, night });
   const seasons = createSeasons({ T, scene, renderer, world, sun, hemi, spill, sky, camera, getPost: () => post, time });
   // nothing big moves, so shadows are drawn only when something does
   renderer.shadowMap.autoUpdate = false;
@@ -418,9 +428,21 @@ export function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
       if (frames === 240 && slow > 150) { quality = 'low'; post?.setQuality?.('low'); renderer.setPixelRatio(1); resize(); }
     }
   }
+  // Compile the shaders in the background before the first frame, which would otherwise freeze the page doing it.
+  // The scene is drawn into an off-screen target by the post pass, so compile for one of those.
+  await breathe();
+  const offscreen = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType });
+  try {
+    if (post) renderer.setRenderTarget(offscreen);
+    const ready = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(null);
+    await Promise.race([ready, new Promise((r) => setTimeout(r, 20000))]);
+  } catch (e) { console.warn('shader warm-up skipped', e); }
+  offscreen.dispose();
   requestAnimationFrame(frame);
 
   return {
+    scene,
     screen,
     deco,
     insert,

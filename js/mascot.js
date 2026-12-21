@@ -1,6 +1,6 @@
 // Pon, the raccoon who looks after the machine. Original drawing. Speaks Japanese (fixed lines only, never file names),
 // with English subtitles.
-import { el, sound } from './ui.js';
+import { el, sound, onWake } from './ui.js';
 import { pip } from './sounds.js';
 import { duckMusic } from './music.js';
 import { createPonClips } from './ponclips.js';
@@ -136,10 +136,8 @@ export function createMascot({ onSay, onTalk } = {}) {
 
   const again = () => { touched = true; say(line[0], line[1], root.dataset.mood); };
   art.onclick = again;
-  // browsers only let a page speak after it has been touched: the first touch hears the current line
-  const wake = () => { if (!touched) { touched = true; speak(line[0], root.dataset.mood); } };
-  addEventListener('pointerdown', wake, { capture: true });
-  addEventListener('keydown', wake, { capture: true });
+  // browsers only let a page speak after it has been touched: then the current line is heard
+  onWake(() => { touched = true; speak(line[0], root.dataset.mood); });
   /** Small, along the bottom, while you are using the screen. */
   const compact = (v) => root.classList.toggle('compact', v);
   return { say, again, compact, hush: () => { voice.stop(); clips.stop(); } };

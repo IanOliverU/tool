@@ -8,7 +8,7 @@ function audio() {
   if (!sound.on) return null;
   try {
     if (!ctx) {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      ctx = window.kitbagAudio || new (window.AudioContext || window.webkitAudioContext)();
       master = ctx.createGain();
       master.gain.value = 0.55;
       meter = ctx.createAnalyser();

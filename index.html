@@ -10,28 +10,91 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* preloader: inline so it paints before anything else. Minimal: mark, name, one thin line. */
-#loader{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#0c0906;color:#f6efe0;transition:opacity .6s ease,visibility .6s}
+/* preloader: inline so it paints before anything else. A mark, the name, one bar and the step being loaded.
+   Everything that moves uses transform/opacity only, so it keeps going while the street is being built. */
+#loader{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;background:#0c0906;color:#f6efe0;text-align:center;transition:opacity .9s ease,visibility .9s}
 #loader.done{opacity:0;visibility:hidden;pointer-events:none}
-#loader .ld{display:flex;flex-direction:column;align-items:center;gap:18px}
+#loader .ld{display:flex;flex-direction:column;align-items:center;transition:transform .9s ease}
+#loader.done .ld{transform:translateY(-8px)}
 #loader .stamp{width:56px;height:56px;display:grid;place-items:center;border-radius:10px;background:#d2502f;color:#fff;font:700 34px/1 "Noto Sans JP",sans-serif;animation:ld-in .5s ease both}
-#loader .word{font:700 15px/1 "Geist Mono",ui-monospace,monospace;letter-spacing:.32em;text-indent:.32em;color:#cfc4ae}
-#loader .line{width:120px;height:1px;background:#2a2118;overflow:hidden}
-#loader .fill{display:block;height:100%;width:0;background:#e8b866;transition:width .4s ease}
+#loader .word{margin-top:18px;font:700 15px/1 "Geist Mono",ui-monospace,monospace;letter-spacing:.32em;text-indent:.32em;color:#cfc4ae}
+/* each part of the bar creeps while its step runs and is topped up when the step ends: it can only move forward */
+#loader .bar{display:flex;width:min(220px,62vw);margin-top:28px;border-radius:2px;overflow:hidden}
+#loader .bar i{position:relative;flex:1;height:4px;background:#332a1f;overflow:hidden}
+#loader .bar b,#loader .bar i::after{content:"";position:absolute;inset:0;background:#d2502f;transform:scaleX(0);transform-origin:0 50%}
+#loader .bar i::after{transition:transform .35s ease-out}
+#loader .bar .now b,#loader .bar .done b{animation:ld-creep 9s cubic-bezier(.1,.6,.3,1) forwards;will-change:transform}
+#loader .bar .done::after{transform:scaleX(1)}
+/* one step at a time: only what is loading right now is shown */
+#loader .steps{margin:22px 0 0;padding:0;list-style:none;min-height:36px}
+#loader .steps li{display:none;font:700 13px/1.5 "Noto Sans JP",sans-serif}
+#loader .steps li.now,#loader .steps li.done:last-child{display:block}
+#loader .steps i{display:none}
+#loader .steps small{display:block;font:400 10px/1.4 "Geist Mono",ui-monospace,monospace;letter-spacing:.06em;color:#9d917c}
+#loader .wait{margin:18px 0 0;font:400 11px/1.6 "Geist Mono",ui-monospace,monospace;color:#9d917c;animation:ld-fade .8s ease 8s both}
+/* browsers allow sound only after a click or key press, so ask for one, from the first frame of the loader */
+#sound-hint{position:fixed;z-index:101;top:max(24px,9vh);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;margin:0;padding:8px 18px;border-radius:12px;background:#f6efe0;color:#241c14;text-align:center;pointer-events:none;font:700 13px/1.5 "Noto Sans JP",sans-serif;animation:ld-fade .5s ease both}
+#sound-hint small{display:block;font:400 10px/1.4 "Geist Mono",ui-monospace,monospace;color:#6a5f4e}
+body.lifted>#sound-hint{top:84px}
+.muted #sound-hint{display:none}
+.heard body.lifted>#sound-hint{animation:ld-out .6s ease 2s forwards}
+/* nothing from the scene shows until the loader has gone */
+body.loading>:is(#pon,#dialog,#screen,.top,.tabs,main,.foot){visibility:hidden!important}
+body.lifted>:is(#pon,#dialog,#screen,.top,.tabs,main,.foot){animation:ld-fade .5s ease}
 @keyframes ld-in{from{opacity:0;transform:translateY(6px)}}
-@media (prefers-reduced-motion:reduce){#loader .stamp{animation:none}#loader{transition:none}}
+@keyframes ld-creep{to{transform:scaleX(.92)}}
+@keyframes ld-fade{from{opacity:0}}
+@keyframes ld-out{to{opacity:0;visibility:hidden}}
+@keyframes ld-breathe{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){
+  #loader .stamp{animation:none}
+  #loader .ld,#loader.done .ld{transition:none;transform:none}
+  #loader .bar .now b,#loader .bar .done b{animation:none;transform:scaleX(.5)}
+  #loader .bar i::after{transition:none}
+}
 </style>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/daytime.css">
 </head>
-<body>
-<div id="loader" role="status" aria-label="Loading">
+<body class="loading">
+<div id="loader" role="status">
   <div class="ld">
     <div class="stamp" aria-hidden="true">道</div>
     <div class="word">KITBAG</div>
-    <div class="line" aria-hidden="true"><span class="fill" id="ld-fill"></span></div>
+    <div class="bar" aria-hidden="true"><i class="now"><b></b></i><i><b></b></i><i><b></b></i></div>
+    <ul class="steps">
+      <li class="now"><i aria-hidden="true"></i><span lang="ja">通りを読み込み中</span><small>Fetching the street</small></li>
+      <li><i aria-hidden="true"></i><span lang="ja">街を組み立て中</span><small>Building the street</small></li>
+      <li><i aria-hidden="true"></i><span lang="ja">灯りをともす</span><small>Lighting the lamps</small></li>
+    </ul>
+    <p class="wait">The first visit takes a little longer.</p>
   </div>
 </div>
+<p id="sound-hint" aria-live="polite"><span lang="ja">画面をクリックすると音が出ます</span><small>Click the page to turn sound on for a better experience</small></p>
+<script>
+/* The first click or key press, caught from the very start (the modules may still be loading). Browsers allow audio only
+   inside one, so the audio context is made and resumed right here; sounds.js and ui.js pick it up later. */
+(() => {
+  const root = document.documentElement, hint = document.getElementById('sound-hint');
+  const muted = localStorage.getItem('kitbag.sound') === '0';
+  if (muted) root.classList.add('muted');
+  const types = ['pointerup', 'keydown', 'click']; // pointerup, not pointerdown: a finger only counts when it lifts
+  function first(e) {
+    if (!e.isTrusted || e.key === 'Escape') return;
+    types.forEach((t) => removeEventListener(t, first, true));
+    const onButton = !!e.target.closest?.('#sound'); // the speaker button decides for itself
+    if (!muted || onButton) {
+      try { window.kitbagAudio = new (window.AudioContext || window.webkitAudioContext)(); window.kitbagAudio.resume(); } catch { /* audio is optional */ }
+    }
+    root.classList.add('heard');
+    hint.firstElementChild.textContent = '音がオンになりました';
+    hint.lastElementChild.textContent = 'Sound is on';
+    window.kitbagTouched = { onButton };
+    dispatchEvent(new Event('kitbag:touch'));
+  }
+  types.forEach((t) => addEventListener(t, first, true));
+})();
+</script>
 <canvas id="room" aria-hidden="true"></canvas>
 <canvas id="bg" aria-hidden="true"></canvas>
 <div class="scan" aria-hidden="true"></div>

@@ -37,9 +37,30 @@ export function download(blob, name) {
 
 /* ---------- sound (tiny WebAudio blips; toggled from the header) ---------- */
 let ctx = null;
-export const sound = { on: localStorage.getItem('kitbag.sound') !== '0' };
+// Browsers allow audio only after a click or key press, so sound starts off. It comes on after the first one,
+// once the loader has gone, unless the visitor muted it on an earlier visit.
+export const sound = { on: false };
+let touched = false, lifted = false, awake = false, chosen = false;
+const sleepers = [];
+function wake() {
+  if (awake || !touched || !lifted) return;
+  awake = true;
+  if (!chosen) sound.on = localStorage.getItem('kitbag.sound') !== '0';
+  sleepers.forEach((fn) => fn());
+}
+/** Runs fn once sound may play. */
+export const onWake = (fn) => { if (awake) fn(); else sleepers.push(fn); };
+export function curtainUp() { lifted = true; wake(); }
+// index.html catches the first click or key press (even one made before this module ran) and says so here
+function touch() {
+  touched = true;
+  if (window.kitbagTouched.onButton) chosen = true;
+  wake();
+}
+if (window.kitbagTouched) touch(); else addEventListener('kitbag:touch', touch, { once: true });
 
 export function setSound(on) {
+  chosen = true;
   sound.on = on;
   localStorage.setItem('kitbag.sound', on ? '1' : '0');
 }
@@ -47,7 +68,7 @@ export function setSound(on) {
 function blip(freqs, dur = 0.09, type = 'square', vol = 0.04) {
   if (!sound.on) return;
   try {
-    ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+    ctx ??= window.kitbagAudio || new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') ctx.resume();
     freqs.forEach((f, i) => {
       const t = ctx.currentTime + i * dur;

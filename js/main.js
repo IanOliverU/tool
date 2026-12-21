@@ -1,6 +1,7 @@
-import { $, el, createTool, sound, setSound } from './ui.js';
+import { $, el, createTool, sound, setSound, onWake, curtainUp } from './ui.js';
 import { createVend } from './vend.js';
 import { startMusic, stopMusic } from './music.js';
+import { arm, boot } from './boot.js';
 
 const TOOLS = [
   { id: 'bgremove', name: 'BG Remover', jp: '背景除去', blurb: 'Cut the background out of any picture with an on-device AI model. Transparent PNG in seconds.', load: () => import('./bgremove.js').then((m) => m.tool) },
@@ -72,23 +73,42 @@ function say(jp, en) {
   typer = setInterval(() => { enEl.textContent = en.slice(0, ++i); if (i >= en.length) clearInterval(typer); }, 28);
 }
 let vend = null, active = '';
-/* preloader: move the coin along the slot as the street comes together */
-const ld = { el: $('#loader'), fill: $('#ld-fill') };
-const loading = (p) => { if (ld.fill) ld.fill.style.width = `${p * 100}%`; };
+/* preloader: three real steps. Each part of the bar is a CSS animation that keeps moving while the main thread is
+   busy, and nothing is ever read back or restarted, so the bar cannot slip backwards. */
+const ld = { el: $('#loader'), parts: [$('#loader .bar'), $('#loader .steps')] };
+/** Step n is running (0..2); every step before it gets its tick. 3 ticks them all. */
+const stage = (n) => ld.parts.forEach((list) => [...(list?.children || [])].forEach((item, i) => {
+  item.classList.toggle('done', i < n);
+  item.classList.toggle('now', i === n);
+}));
+// let a frame reach the screen before a step that blocks (the timeout covers background tabs, which get no frames)
+const painted = () => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 500); });
+const reveal = () => {
+  document.body.classList.remove('loading');
+  document.body.classList.add('lifted');
+  // the machine powers up first; music and the welcome follow it
+  const street = window.__kitbag?.street;
+  const on = localStorage.getItem('kitbag.sound') !== '0';
+  Promise.resolve(street && boot({ street, panel: street.panel, sound: { on } }))
+    .catch((e) => console.warn('boot skipped', e))
+    .finally(curtainUp); // only now may anything else make a sound
+};
 const loaded = async () => {
-  if (!ld.el) return;
-  loading(1);
+  if (!ld.el) return reveal();
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  setTimeout(() => { ld.el.classList.add('done'); setTimeout(() => ld.el.remove(), 800); }, 450);
+  stage(3);
+  // the machine goes dark behind the loader, so it can power up once you see it
+  const street = window.__kitbag?.street;
+  if (street) await arm({ street, panel: street.panel }).catch(() => {});
+  // hold a moment so the last tick is seen, then fade to the street
+  setTimeout(() => { ld.el.classList.add('done'); setTimeout(() => { ld.el.remove(); reveal(); }, 950); }, 800);
 };
 try {
-  loading(0.1);
   await Promise.race([document.fonts.load('700 40px "Noto Sans JP"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
-  loading(0.3);
   const { createStreet } = await import('./street.js');
-  loading(0.62);
-  await new Promise((r) => setTimeout(r, 30));
-  const street = createStreet($('#room'), {
+  stage(1);
+  await painted();
+  const street = await createStreet($('#room'), {
     onSlot: () => vend.slot(),
     onTake: () => vend.take(),
     onPon: () => vend.pon(),
@@ -96,7 +116,9 @@ try {
   window.__kitbag = { street }; // debug hook (seasons)
   vend = createVend(street,TOOLS.map((t) => ({ ...t, takes: TAKES[t.id] })));
   document.body.classList.add('has-street');
-  loading(0.92);
+  // one frame first, so this step is on screen before the first render blocks
+  await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 500); });
+  stage(2);
 } catch (e) {
   console.warn('3D street unavailable, using the flat page', e);
 }
@@ -126,13 +148,8 @@ const paint = () => {
 };
 soundBtn.onclick = () => { setSound(!sound.on); sound.on ? startMusic() : stopMusic(); paint(); };
 paint();
-// browsers keep audio locked until the first touch: start the music then (if sound is on)
-const unlockMusic = (e) => {
-  if (e.target?.closest?.('#sound')) return;
-  removeEventListener('pointerdown', unlockMusic); removeEventListener('keydown', unlockMusic);
-  if (sound.on) startMusic();
-};
-addEventListener('pointerdown', unlockMusic); addEventListener('keydown', unlockMusic);
+// sound stays off until the page has been clicked (and the loader has gone): then the music starts, unless muted before
+onWake(() => { if (sound.on) startMusic(); paint(); });
 
 /* season switch: 桜 spring / 夏 summer / 紅葉 autumn / 雪 winter (remembered; defaults to the real season) */
 {
