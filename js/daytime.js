@@ -21,6 +21,7 @@ const DEFAULTS = {
   khemi: 1, ksun: 1, kspill: 1, kexposure: 1, kenv: 1, khaze: 1, kbloom: 1, kshafts: 1, kemis: 1,
   lamp: 1, sign: 1, emi: 1, fill: 1, pool: 1, street: 0, lantern: 1, fly: 1, stars: 0, moon: 0, disc: 1, glow: 1,
   mix: 0, sunMix: 0, spillMix: 0, win: 0,
+  night: 0, shut: 0, // after dark (world/night.js), and closing time
 };
 const PROFILES = {
   early: {
@@ -71,18 +72,18 @@ const PROFILES = {
     hazeCool: [0.06, 0.07, 0.17], hazeWarm: [0.34, 0.14, 0.14], sunCol: [0.8, 0.4, 0.4], tint: [0.62, 0.6, 0.82], far: [0.34, 0.34, 0.56],
   },
   night: {
-    khemi: 1.05, ksun: 0.23, kspill: 1.15, kexposure: 1.06, kenv: 0.22, khaze: 0.6, kbloom: 1.3, kshafts: 0.15, kemis: 0.12,
-    lamp: 1.2, sign: 1.05, emi: 1.8, fill: 0.55, pool: 1.9, street: 1, lantern: 1.25, fly: 1.4, stars: 1, moon: 1, disc: 0, glow: 0,
-    mix: 1, sunMix: 1, spillMix: 0.2, win: 1.25, dir: [-0.4, 0.68, 0.62],
-    hemiSky: '#6878c0', hemiGnd: '#3a2c34', sun: '#98b4ff', spill: '#ffd8a8',
+    khemi: 1.4, ksun: 0.28, kspill: 1.15, kexposure: 1.05, kenv: 0.26, khaze: 0.6, kbloom: 1.4, kshafts: 0.15, kemis: 0.12,
+    lamp: 1.2, sign: 1.05, emi: 1.8, fill: 0.72, pool: 1.15, street: 0.45, lantern: 1.25, fly: 1.4, stars: 1, moon: 1, disc: 0, glow: 0,
+    mix: 1, sunMix: 1, spillMix: 0.2, win: 1.25, night: 1, dir: [-0.4, 0.68, 0.62],
+    hemiSky: '#7488d4', hemiGnd: '#584048', sun: '#98b4ff', spill: '#ffd8a8',
     skyLow: '#26305a', skyMid: '#111a3e', skyTop: '#050a20', skyHaze: '#2c3458', skyHazeSun: '#34406a', cloudLit: '#3a4470', cloudShade: '#121834', skyDeep: '#141628',
     hazeCool: [0.018, 0.026, 0.062], hazeWarm: [0.06, 0.06, 0.11], sunCol: [0.3, 0.4, 0.75], tint: [0.34, 0.4, 0.62], far: [0.12, 0.16, 0.34],
   },
   midnight: {
-    khemi: 0.82, ksun: 0.17, kspill: 1.0, kexposure: 1.06, kenv: 0.15, khaze: 0.6, kbloom: 1.25, kshafts: 0.1, kemis: 0.08,
-    lamp: 1.05, sign: 0.75, emi: 1.25, fill: 0.42, pool: 1.45, street: 0.85, lantern: 0.95, fly: 1.2, stars: 1, moon: 1, disc: 0, glow: 0,
-    mix: 1, sunMix: 1, spillMix: 0.4, win: 0.7, dir: [0.35, 0.76, 0.55],
-    hemiSky: '#4c62b4', hemiGnd: '#242234', sun: '#809cf0', spill: '#f4dcc0',
+    khemi: 1.4, ksun: 0.36, kspill: 1.0, kexposure: 1.05, kenv: 0.18, khaze: 0.6, kbloom: 1.35, kshafts: 0.1, kemis: 0.08,
+    lamp: 1.05, sign: 0.75, emi: 1.25, fill: 0.45, pool: 1.0, street: 0.12, lantern: 0.95, fly: 1.2, stars: 1, moon: 1, disc: 0, glow: 0,
+    mix: 1, sunMix: 1, spillMix: 0.4, win: 0.35, night: 1, shut: 1, dir: [0.35, 0.76, 0.55],
+    hemiSky: '#6884dc', hemiGnd: '#343250', sun: '#809cf0', spill: '#f4dcc0',
     skyLow: '#141d40', skyMid: '#0a1030', skyTop: '#020512', skyHaze: '#182044', skyHazeSun: '#202a50', cloudLit: '#222c52', cloudShade: '#0a0e22', skyDeep: '#0c0e1c',
     hazeCool: [0.008, 0.013, 0.038], hazeWarm: [0.025, 0.03, 0.065], sunCol: [0.2, 0.3, 0.65], tint: [0.24, 0.3, 0.52], far: [0.07, 0.1, 0.24],
   },
@@ -98,7 +99,7 @@ function savedMode() {
   return 'auto';
 }
 
-export function createDaytime({ T, scene, renderer, sun, sky, getPost }) {
+export function createDaytime({ T, scene, renderer, sun, sky, getPost, night }) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- blended state ---------- */
@@ -283,7 +284,9 @@ export function createDaytime({ T, scene, renderer, sun, sky, getPost }) {
     winGlow.value = n.win;
     for (let i = 0; i < things.length; i++) {
       const e = things[i], m = e.m;
-      if (e.kind === 'emis' || e.kind === 'fill') { m.emissiveIntensity = e.i * n[e.kind === 'emis' ? 'emi' : 'fill']; continue; }
+      // userData.late: how bright this is at midnight, when most of the lane has shut (1 if unset)
+      const late = 1 + ((m.userData.late ?? 1) - 1) * n.shut;
+      if (e.kind === 'emis' || e.kind === 'fill') { m.emissiveIntensity = e.i * n[e.kind === 'emis' ? 'emi' : 'fill'] * late; continue; }
       m.color.copy(e.color);
       switch (e.kind) {
         case 'pool': m.color.multiplyScalar(n.pool); break;
@@ -294,7 +297,9 @@ export function createDaytime({ T, scene, renderer, sun, sky, getPost }) {
         case 'people': m.color.r *= 0.3 + 0.7 * Math.min(1, v.tint.x); m.color.g *= 0.3 + 0.7 * Math.min(1, v.tint.y); m.color.b *= 0.3 + 0.7 * Math.min(1, v.tint.z); break;
         default: times(m.color, v.tint);
       }
+      if (late !== 1) m.color.multiplyScalar(late);
     }
+    night?.set(n);
     poolMat.opacity = n.street * 0.16;
     street.visible = n.street > 0.01;
     if (parts) {

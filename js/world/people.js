@@ -17,7 +17,7 @@ export function buildPeople(world, { T, scene }) {
   // atlas cells: side walk 0..11, then the side poses, then front and back walks each followed by a stand
   const STAND = N, REACH = N + 1, BEND = N + 2, SIP = N + 3, BROWSE = N + 4;
   const FRONT = N + 5, BACK = FRONT + N + 1, CELLS = BACK + N + 1;
-  const INK = '#15100e', FAR = '#2b211d', RIM = '#ffc08a'; // warm rim, like the low evening light on the lane
+  const INK = '#15100e', FAR = '#2b211d', RIM = '#e8b090'; // soft warm rim, like the low evening light on the lane
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   // tr = pelvis / waist / chest half-depth (m at 1.75 m tall), hem = coat length as a share of height
@@ -28,6 +28,13 @@ export function buildPeople(world, { T, scene }) {
     { H: 1.74, tr: [0.15, 0.17, 0.15], coat: 'coat', hem: 0.24, hair: 'short', belly: true, fw: [0.245, 0.23, 0.205], lean: 0.03 },
     { H: 1.15, tr: [0.115, 0.108, 0.115], hs: 1.3, hair: 'cap', bag: 'rucksack', fw: [0.15, 0.115, 0.12], lean: 0.04, kid: true },
   ];
+
+  // a case hanging from a hand at (x, y): the handle loops through the fingers, w is its half width
+  function briefcase(g, x, y, w) {
+    g.strokeStyle = g.fillStyle; g.lineWidth = 0.022;
+    g.beginPath(); g.ellipse(x, y - 0.045, Math.min(0.055, w * 0.7), 0.045, 0, 0, 6.2832); g.stroke();
+    g.beginPath(); g.roundRect(x - w, y - 0.32, w * 2, 0.25, 0.025); g.fill();
+  }
 
   function drawFigure(g, c, P, near, far) {
     const H = c.H, k = H / 1.75, hs = c.hs || 1, bb = Math.max(1, Math.sqrt(c.tr[0] / 0.1));
@@ -62,7 +69,7 @@ export function buildPeople(world, { T, scene }) {
     const R = [c.tr[0] * k, c.tr[1] * k, c.tr[2] * k];
     const sh = tp(TOR, 0);
     const drawLeg = (i) => {
-      const l = legs[i], r0 = 0.088 * k * bb, r1 = 0.06 * k * bb, r2 = 0.04 * k * bb;
+      const l = legs[i], r0 = 0.092 * k * bb, r1 = 0.062 * k * bb, r2 = 0.042 * k * bb;
       taper(0, -0.02, r0, l.kx, l.ky, r1);
       taper(l.kx, l.ky, r1, l.ax, l.ay, r2);
       taper(l.hx, l.hy, 0.035 * k, l.tx, l.ty, 0.03 * k);
@@ -118,7 +125,7 @@ export function buildPeople(world, { T, scene }) {
     // neck and head
     const ha = L * 0.5 + (P.head || 0) + 0.05;
     const nx = sh[0] + 0.05 * H * Math.sin(ha), ny = sh[1] + 0.05 * H * Math.cos(ha);
-    taper(sh[0], sh[1], 0.036 * k, nx, ny, 0.032 * k);
+    taper(sh[0], sh[1], 0.047 * k, nx, ny, 0.038 * k);
     const rx = 0.05 * H * hs, ry = 0.063 * H * hs;
     const hxc = nx + (ry * 0.95) * Math.sin(ha) + 0.012 * H, hyc = ny + (ry * 0.95) * Math.cos(ha);
     g.save();
@@ -152,8 +159,7 @@ export function buildPeople(world, { T, scene }) {
     if (c.bag === 'briefcase') {
       // while bending for the can the case is set down behind, so it stays inside the atlas cell
       const m = P.drop ? { hx: -0.36, hy: 0.31 - hipY } : arms[0];
-      g.fillRect(m.hx - 0.17, m.hy - 0.3, 0.34, 0.25);
-      taper(m.hx - 0.07, m.hy - 0.03, 0.01, m.hx + 0.07, m.hy - 0.03, 0.01);
+      briefcase(g, m.hx, m.hy, 0.17);
     }
     if (P.can) {
       const m = arms[1];
@@ -189,9 +195,11 @@ export function buildPeople(world, { T, scene }) {
       const lift = Math.max(0, co) * (walking ? 1 : 0);
       const knee = { f: TH * Math.sin(a), y: -TH * Math.cos(a) };
       const ank = { f: knee.f + SH * Math.sin(a - flex), y: knee.y - SH * Math.cos(a - flex) };
-      return { side, knee, ank, lift, depth: ank.f };
+      const toe = back ? -0.012 * lift : 0.022 + 0.018 * lift; // the shoe tip below the ankle
+      const y = ank.y + ank.f * DEPTH + lift * 0.04 * k;      // ankle height on screen, from the hip
+      return { side, knee, ank, lift, toe, y, depth: ank.f, bottom: y - (Math.max(0, toe) + 0.044) * k };
     });
-    const hipY = -Math.min(legs[0].ank.y, legs[1].ank.y) + 0.075 * k;
+    const hipY = -Math.min(legs[0].bottom, legs[1].bottom); // the lower shoe always rests on the ground
     const shift = -m * cs * 0.038 * k;              // hips move over the planted leg
     const tilt = -m * cs * 0.022 * k;              // and the swinging side drops
     g.save();
@@ -203,33 +211,32 @@ export function buildPeople(world, { T, scene }) {
       const grow = 1 + 0.16 * l.depth * -m;        // the nearer leg is a touch larger
       const hx = shift + sx * hw * 0.55, hy = sx * -tilt;
       const kx = shift * 0.5 + sx * (hw * 0.55 + 0.022 * l.lift), ky = l.knee.y + l.knee.f * DEPTH;
-      const ax = sx * (hw * 0.55 + 0.008), ay = l.ank.y + l.ank.f * DEPTH + l.lift * 0.065 * k;
-      taper(hx, hy - 0.02, 0.074 * k, kx, ky, 0.049 * k * grow);
-      taper(kx, ky, 0.05 * k * grow, ax, ay, 0.031 * k * grow);
-      // shoes: toes toward the viewer from the front, heel and a glimpse of sole from behind
-      const toe = back ? -0.012 * l.lift : 0.028 + 0.02 * l.lift;
-      taper(ax, ay, 0.036 * k * grow, ax + sx * 0.012, ay - toe * k, (back ? 0.042 : 0.05) * k * grow);
+      const ax = sx * (hw * 0.55 + 0.006), ay = l.y;
+      const cx = kx + (ax - kx) * 0.3 + sx * 0.004, cy = ky + (ay - ky) * 0.3; // fullest part of the calf
+      taper(hx, hy - 0.02, 0.087 * k, kx, ky, 0.054 * k * grow);
+      taper(kx, ky, 0.052 * k * grow, cx, cy, 0.058 * k * grow);
+      taper(cx, cy, 0.058 * k * grow, ax, ay, 0.033 * k * grow);
+      // shoes: toes toward the viewer from the front, the heel from behind
+      taper(ax, ay, 0.036 * k, ax + sx * 0.01, ay - l.toe * k, 0.04 * k);
+      oval(ax + sx * 0.014, ay - (l.toe + 0.008) * k, 0.056 * k * grow, 0.036 * k * grow);
     };
     const shY = TOR - 0.055 * k, chest = shift * 0.35;
     const drawArm = (side, fwd) => {
       const sx = side * m;
-      const x0 = chest + sx * (sw - 0.022 * k), y0 = shY - sx * -tilt * 0.8;
+      const x0 = chest + sx * (sw - 0.042 * k), y0 = shY - 0.045 * k - sx * -tilt * 0.8;
       const carrying = c.bag === 'briefcase' && side > 0;
       const a = carrying ? fwd * 0.12 : fwd * 0.5;                // shoulder angle
       const e = a + (walking ? 0.15 + 0.5 * Math.max(0, fwd) : 0.12); // forearm
       const fe = UA * Math.sin(a), fh = fe + FA * Math.sin(e);
       // a forward hand comes in across the body, a trailing one swings out
-      const ex = x0 + sx * (0.085 * k - 0.025 * Math.max(0, fwd) + 0.02 * Math.max(0, -fwd)), ey = y0 - UA * Math.cos(a) * 0.98 + fe * DEPTH;
+      const ex = x0 + sx * (0.072 * k - 0.025 * Math.max(0, fwd) + 0.02 * Math.max(0, -fwd)), ey = y0 - UA * Math.cos(a) * 0.98 + fe * DEPTH;
       const hx = ex + sx * (0.014 - 0.085 * Math.max(0, fwd) + 0.04 * Math.max(0, -fwd)) * k;
       const hy = ey - FA * Math.cos(e) * 0.95 + fh * DEPTH * 0.6 + Math.max(0, fwd) * 0.035 * k;
-      const r = 0.042 * k;
-      taper(x0, y0, r * 1.25, ex, ey, r * 0.85);
-      taper(ex, ey, r * 0.85, hx, hy, r * 0.65);
-      disc(hx, hy - 0.025 * k, r * 0.8);
-      if (carrying) {
-        g.fillRect(hx - 0.06, hy - 0.31, 0.12, 0.25);
-        taper(hx, hy - 0.02, 0.012, hx, hy - 0.08, 0.012);
-      }
+      const r = 0.046 * k;
+      taper(x0, y0, r * 1.1, ex, ey, r * 0.85);
+      taper(ex, ey, r * 0.85, hx, hy, r * 0.62);
+      if (carrying) briefcase(g, hx, hy - 0.02 * k, 0.07); // seen end on
+      oval(hx, hy - 0.028 * k, r * 0.7, r * 0.95);
     };
     // forward-ness of each arm (opposite to its own leg), and draw order by distance from the viewer
     const arms = [{ side: 1, fwd: -sn }, { side: -1, fwd: sn }];
@@ -248,11 +255,12 @@ export function buildPeople(world, { T, scene }) {
     g.beginPath();
     g.moveTo(shift - hw, tilt - 0.03);
     g.quadraticCurveTo(shift * 0.7 - ww, TOR * 0.36, chest - sw * 0.93, TOR * 0.68 + tl);
-    g.quadraticCurveTo(chest - sw * 1.04, TOR * 0.93 + tl, chest - sw * 0.6, TOR + tl * 0.6);
-    g.lineTo(chest - 0.05 * k, TOR + 0.03 * k);
-    g.lineTo(chest + 0.05 * k, TOR + 0.03 * k);
-    g.lineTo(chest + sw * 0.6, TOR - tl * 0.6);
-    g.quadraticCurveTo(chest + sw * 1.04, TOR * 0.93 - tl, chest + sw * 0.93, TOR * 0.68 - tl);
+    // rounded shoulders that slope up into the neck
+    g.quadraticCurveTo(chest - sw * 1.04, TOR * 0.9 + tl, chest - sw * 0.7, TOR * 0.95 + tl * 0.6);
+    g.quadraticCurveTo(chest - 0.07 * k, TOR, chest - 0.052 * k, TOR + 0.045 * k);
+    g.lineTo(chest + 0.052 * k, TOR + 0.045 * k);
+    g.quadraticCurveTo(chest + 0.07 * k, TOR, chest + sw * 0.7, TOR * 0.95 - tl * 0.6);
+    g.quadraticCurveTo(chest + sw * 1.04, TOR * 0.9 - tl, chest + sw * 0.93, TOR * 0.68 - tl);
     g.quadraticCurveTo(shift * 0.7 + ww, TOR * 0.36, shift + hw, -tilt - 0.03);
     g.quadraticCurveTo(shift, -0.11 * k, shift - hw, tilt - 0.03);
     g.closePath(); g.fill();
@@ -281,9 +289,9 @@ export function buildPeople(world, { T, scene }) {
     }
 
     // neck and head, following the body a little late
-    const hx0 = shift * 0.2, ny = TOR + 0.055 * H;
-    const rx = 0.047 * H * hs, ry = 0.062 * H * hs, hy0 = ny + ry * 0.92;
-    taper(chest, TOR - 0.01, 0.042 * k, hx0, ny + 0.02, 0.036 * k);
+    const hx0 = shift * 0.2, ny = TOR + 0.042 * H;
+    const rx = 0.047 * H * hs, ry = 0.063 * H * hs, hy0 = ny + ry * 0.92;
+    taper(chest, TOR - 0.01, 0.056 * k, hx0, ny + 0.03 * k, 0.047 * k);
     g.save();
     g.translate(hx0, hy0);
     const tail = () => { // ponytail: a short chain that swings with the steps
@@ -295,8 +303,9 @@ export function buildPeople(world, { T, scene }) {
       }
     };
     if (c.hair === 'ponytail' && !back) tail();
-    oval(0, 0, rx, ry);
-    disc(-rx * 0.98, -ry * 0.08, 0.012 * H * hs); disc(rx * 0.98, -ry * 0.08, 0.012 * H * hs); // ears
+    oval(0, ry * 0.08, rx, ry * 0.92);
+    oval(0, -ry * 0.3, rx * 0.72, ry * 0.7);                                                     // jaw and chin
+    oval(-rx * 0.96, -ry * 0.1, 0.007 * H * hs, 0.014 * H * hs); oval(rx * 0.96, -ry * 0.1, 0.007 * H * hs, 0.014 * H * hs); // ears
     if (c.hair === 'short') oval(0, ry * 0.14, rx * 1.08, ry * 0.98);
     if (c.hair === 'ponytail') { oval(0, ry * 0.08, rx * 1.16, ry * 1.04); if (back) { g.fillStyle = far; tail(); g.fillStyle = near; } }
     if (c.hair === 'cap') {
@@ -361,7 +370,7 @@ export function buildPeople(world, { T, scene }) {
         layer.setTransform(1, 0, 0, 1, 0, 0);
         layer.globalCompositeOperation = 'destination-out';
         const fadeLegs = layer.createLinearGradient(0, GY - 64, 0, GY + 5);
-        fadeLegs.addColorStop(0, 'rgba(0,0,0,0)'); fadeLegs.addColorStop(1, 'rgba(0,0,0,0.5)');
+        fadeLegs.addColorStop(0, 'rgba(0,0,0,0)'); fadeLegs.addColorStop(1, 'rgba(0,0,0,0.22)');
         layer.fillStyle = fadeLegs; layer.fillRect(0, 0, CW, CH);
         layer.globalCompositeOperation = 'source-over';
       }
@@ -369,10 +378,10 @@ export function buildPeople(world, { T, scene }) {
       const x = (f % COLS) * CW, y = Math.floor(f / COLS) * CH;
       a.save();
       // glow all round, a brighter edge up and to one side, then the dark body on top
-      a.filter = 'blur(5px)'; a.globalAlpha = 0.35;
+      a.filter = 'blur(4px)'; a.globalAlpha = 0.18;
       a.drawImage(t2, x, y);
-      a.filter = 'blur(1px)'; a.globalAlpha = 0.6;
-      a.drawImage(t2, x + 2, y - 2);
+      a.filter = 'blur(1px)'; a.globalAlpha = 0.32;
+      a.drawImage(t2, x + 1, y - 1);
       a.filter = 'blur(0.6px)'; a.globalAlpha = 1;
       a.drawImage(t1, x, y);
       a.restore();
@@ -392,16 +401,23 @@ export function buildPeople(world, { T, scene }) {
   const blobTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31);
-    gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    gr.addColorStop(0, 'rgba(0,0,0,0.72)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
   })();
-  const blobGeo = new T.PlaneGeometry(0.9, 0.45);
+  const blobGeo = new T.PlaneGeometry(0.85, 0.5);
   const blobMat = new T.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false });
   const OPACITY = 0.97;
+  // close to the camera a figure turns see-through, so it never walls off the view
+  const NEAR = 5, CLEAR = 8, NEAR_OPACITY = 0.45; // metres, metres, share of OPACITY
 
   const smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   const SIDE = 0, TOWARD = 1, AWAY = 2;
+  // at midnight the street is shut and nobody is about. The clock lives in street.time (daytime.js),
+  // which main.js hangs on window.__kitbag; open fades the figures out as the hour turns
+  const shut = () => window.__kitbag?.street?.time?.get() === 'midnight';
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let open = 1;
 
   function makePerson(ci) {
     const c = CHARS[ci];
@@ -413,15 +429,19 @@ export function buildPeople(world, { T, scene }) {
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = false;
     mesh.visible = false;
-    const shadow = new T.Mesh(blobGeo, blobMat);
-    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012; shadow.renderOrder = 2; shadow.visible = false;
+    const shadow = new T.Mesh(blobGeo, blobMat.clone()); // its own, to fade with its figure
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.022; shadow.renderOrder = 2; shadow.visible = false;
     root.add(mesh, shadow);
     // stride = ground covered by one walk cycle, from the leg length and swing, so the feet do not slide
     const stride = 4 * 0.495 * c.H * Math.sin(swing(c));
-    const p = { mesh, shadow, mat, tex, x: 0, z: 0, fx: 1, fz: 0, walk: -1, act: -1, view: SIDE, child: !!c.kid, stride, fresh: true };
+    const p = { mesh, shadow, mat, tex, x: 0, z: 0, fx: 1, fz: 0, walk: -1, act: -1, view: SIDE, child: !!c.kid, stride, fresh: true, fade: 0 };
     mesh.onBeforeRender = (r, sc, camera) => {
       const dx = camera.position.x - p.x, dz = camera.position.z - p.z;
       const len = Math.hypot(dx, dz) || 1;
+      const close = NEAR_OPACITY + (1 - NEAR_OPACITY) * smooth((len - NEAR) / (CLEAR - NEAR));
+      const out = reduced ? (shut() ? 0 : 1) : open; // no update() runs under reduced motion
+      mat.opacity = OPACITY * p.fade * close * out;
+      shadow.material.opacity = p.fade * out; // the contact shadow stays, so the feet stay grounded
       const sy = dx / len, cy = dz / len; // the plane always faces the camera
       // how much the figure faces the camera: 1 = straight at it, -1 = straight away
       const toward = p.fx * sy + p.fz * cy;
@@ -533,13 +553,13 @@ export function buildPeople(world, { T, scene }) {
       p.fx = Math.cos(a); p.fz = Math.sin(a);
     }
     const fade = 1 - smooth((Math.abs(p.x) - X_FADE) / (X_FAR - X_FADE));
+    p.fade = fade;
     p.mat.opacity = OPACITY * fade;
     p.mesh.visible = p.shadow.visible = fade > 0.02;
     p.shadow.position.x = p.x; p.shadow.position.z = p.z;
     p.shadow.scale.setScalar(p.child ? 0.65 : 1);
   }
 
-  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduced) {
     // one person standing at a machine, no animation
     const p = groups[0].people[0];
@@ -551,7 +571,16 @@ export function buildPeople(world, { T, scene }) {
   let last = null;
   function update(t) {
     const dt = last === null ? 0 : clamp(t - last, 0, 0.1);
+    const first = last === null;
     last = t;
+    open = !shut() ? 1 : first ? 0 : Math.max(0, open - dt / 1.5);
+    if (!open) {
+      for (const g of groups) {
+        g.t0 = null; // when the street reopens they walk in from the far ends again
+        for (const p of g.people) { p.mesh.visible = p.shadow.visible = false; p.fresh = true; }
+      }
+      return;
+    }
     for (const g of groups) {
       if (g.t0 === null) g.t0 = t + g.delay;
       if (t - g.t0 > g.total + 0.2) g.t0 = t + rnd(6, 16);

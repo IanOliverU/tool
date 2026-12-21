@@ -7,6 +7,16 @@ export function buildStalls(root) {
   const between = (a, b) => a + R() * (b - a);
   const FRONT = LAYOUT.stallZ;
   const lanterns = [], norens = [], puffs = [];
+  // at midnight materials dim to userData.late (see daytime.js); the one late shop gets its own copies
+  let openShop = false;
+  const openCopies = new Map();
+  const forShop = (m) => {
+    if (!openShop) return m;
+    let c = openCopies.get(m);
+    if (!c) { openCopies.set(m, (c = m.clone())); c.userData.late = m.userData.open ?? 1; }
+    return c;
+  };
+  const late = (m, shut, open = 1) => { m.userData.late = shut; m.userData.open = open; return m; };
 
   /* ---------------- shared palette: every small coloured thing uses one material ---------------- */
   const palCanvas = [];
@@ -76,7 +86,7 @@ export function buildStalls(root) {
       for (let n = 0; n < uv.count; n++) uv.setXY(n, (cx + 0.004 + uv.getX(n) * 0.992) / cols, 1 - (cy + 0.996 - uv.getY(n) * 0.992) / rows);
       cellGeos.set(key, g);
     }
-    return put(p, g, material, x, y, z, true);
+    return put(p, g, forShop(material), x, y, z, true);
   }
 
   // Shop order: index 0..6 go right (+x) from the machine, 7..13 go left.
@@ -108,7 +118,7 @@ export function buildStalls(root) {
     });
     grain(g, 1024, 1024, 5000, 0.14);
   });
-  const signMat = lit(signTex, 0.5, { roughness: 0.55 });
+  const signMat = late(lit(signTex, 0.5, { roughness: 0.55 }), 0.04, 2.2);
 
   const norenTex = tex(1024, 1024, (g) => {
     SHOPS.forEach(([name, , , , cloth, mark], i) => {
@@ -139,7 +149,7 @@ export function buildStalls(root) {
     });
     grain(g, 1024, 512, 2500, 0.15);
   });
-  const menuMat = lit(menuTex, 0.35);
+  const menuMat = late(lit(menuTex, 0.35), 0.25);
   const menu = (p, i, x, y, z, h = 0.3) => cell(p, h / 5, h, menuMat, 12, 1, i % 12, x, y, z);
 
   const PRICES = ['百円', '150円', '三個300', '特価', '200円', 'おすすめ', '一束 450', '新入荷', '80円', '名物', '320円', '売切御免', '500円', '国産', '手作り', '¥1,200'];
@@ -153,7 +163,7 @@ export function buildStalls(root) {
       fit(g, ['税込', '本日', '一点限り', 'どうぞ'][(i >> 2) % 4], x + 64, y + 102, 100, 22, JP, 500);
     }
   });
-  const cardMat = lit(cardTex, 0.35);
+  const cardMat = late(lit(cardTex, 0.35), 0.2);
   const card = (p, x, y, z, w = 0.11, h = 0.08) => cell(p, w, h, cardMat, 8, 4, Math.floor(R() * 32), x, y, z);
 
   const POSTERS = [['夏祭り', '八月三日 駅前広場'], ['秋の古本市', '月見通り'], ['落語の夕べ', 'こはく二階'], ['珈琲', '深煎り はじめました'], ['花火大会', '川べりにて'], ['写真展', '路地の光'], ['町内清掃', '第二日曜 朝八時'], ['音楽会', '入場無料'], ['氷', 'つめたい'], ['猫さがしています', 'しまもようのミケ'], ['星見の会', '屋上 十九時'], ['朝市', '毎週土曜']];
@@ -173,7 +183,7 @@ export function buildStalls(root) {
     });
     grain(g, 1024, 1024, 5000, 0.16);
   });
-  const posterMat = lit(posterTex, 0.22);
+  const posterMat = late(lit(posterTex, 0.22), 0.25);
   const poster = (p, i, x, y, z, w = 0.3) => cell(p, w, w * 1.33, posterMat, 4, 3, i % 12, x, y, z);
 
   const VERT = ['らーめん', '生花', '古本買取', 'やおや', 'レコード', 'カメラ', '陶器', '甘味処', '焼鳥', '銘茶', 'がちゃ', '雑貨', '珈琲', 'パン'];
@@ -188,7 +198,7 @@ export function buildStalls(root) {
       chars.forEach((ch, k) => { g.font = `800 ${step * 0.82}px ${JP}`; g.fillText(ch === 'ー' ? '｜' : ch, x + w / 2, 256 + (k - (chars.length - 1) / 2) * step); });
     });
   });
-  const vertMat = lit(vertTex, 0.75);
+  const vertMat = late(lit(vertTex, 0.75), 0.04, 1.6);
   const vert = (p, i, w, h, x, y, z) => cell(p, w, h, vertMat, 7, 2, i % 14, x, y, z);
 
   const plasterTex = tex(256, 256, (g) => { g.fillStyle = '#e7d3ae'; g.fillRect(0, 0, 256, 256); grain(g, 256, 256, 4000, 0.16); });
@@ -232,7 +242,7 @@ export function buildStalls(root) {
       g.strokeStyle = '#4a382c'; g.lineWidth = 8; g.strokeRect(x + 4, y + 4, 120, 120); g.beginPath(); g.moveTo(x + 64, y); g.lineTo(x + 64, y + 128); g.stroke();
     }
   });
-  const winLit = glow(0xffffff, 1.15, { map: winTex });
+  const winLit = late(glow(0xffffff, 1.15, { map: winTex }), 0.3);
   const winDim = lit(winTex, 0.08, { roughness: 0.15 });
 
   const lanternTex = tex(512, 128, (g) => {
@@ -248,7 +258,8 @@ export function buildStalls(root) {
       [...t].forEach((ch, k) => { g.font = `900 ${t.length > 1 ? 38 : 56}px ${JP}`; g.fillText(ch, x + 64, 64 + (k - (t.length - 1) / 2) * 42); });
     });
   });
-  const lanternMat = glow(0xffffff, 1.2, { map: lanternTex });
+  const lanternMat = late(glow(0xffffff, 1.2, { map: lanternTex }), 0.12, 1.6);
+  const wallLanternMat = late(lanternMat.clone(), 0.6); // the pair beside the Kitbag machine
   const lanternGeos = [0, 1, 2, 3].map((i) => {
     const pts = [[0.05, -0.135], [0.088, -0.11], [0.108, -0.055], [0.114, 0], [0.108, 0.055], [0.088, 0.11], [0.05, 0.135]].map(([x, y]) => new T.Vector2(x, y));
     const g = new T.LatheGeometry(pts, 14, Math.PI, Math.PI * 2);
@@ -257,7 +268,7 @@ export function buildStalls(root) {
     return g;
   });
   let fittings = null; // caps, hook and tassel merged once, shared by every lantern
-  function lantern(p, style, x, y, z, s = 1) {
+  function lantern(p, style, x, y, z, s = 1, material = lanternMat) {
     if (!fittings) {
       const t = new T.Group();
       C(t, 0.055, 0.055, 0.025, '#1c120c', 0, -0.048, 0);
@@ -270,7 +281,8 @@ export function buildStalls(root) {
     }
     const g = group(p, x, y, z); // pivot at the hook
     g.scale.setScalar(s);
-    for (const o of [mesh(g, lanternGeos[style % 4], lanternMat, 0, -0.19, 0), mesh(g, fittings, M)]) { o.userData.dynamic = true; o.castShadow = false; }
+    g.userData.open = openShop || material === wallLanternMat;
+    for (const o of [mesh(g, lanternGeos[style % 4], forShop(material), 0, -0.19, 0), mesh(g, fittings, M)]) { o.userData.dynamic = true; o.castShadow = false; }
     lanterns.push({ g, phase: R() * 7, amp: between(0.02, 0.05) });
   }
 
@@ -294,7 +306,8 @@ export function buildStalls(root) {
   const coalBase = coal.color.clone();
   const ash = mat(0x2a1a16);
   const lampMat = glow(0xffe0ac, 2.3);
-  const bulbMat = glow(0xffc878, 2.8);
+  const bulbMat = late(glow(0xffc878, 2.8), 0.08);
+  const wallBulbMat = late(bulbMat.clone(), 0.8);
   const glass = mat(0xcfe4e8, { transparent: true, opacity: 0.13, roughness: 0.05, metalness: 0.1, depthWrite: false });
 
   /* ---------------- small props ---------------- */
@@ -794,7 +807,7 @@ export function buildStalls(root) {
       B(g, lw + 0.06, 0.03, 0.08, '#d8d0c0', 0, 2.29, z);
       mesh(g, geo(`tube${lw}`, () => new T.BoxGeometry(lw, 0.025, 0.045), '#ffffff'), lampMat, 0, 2.265, z);
     }
-    const floor = lightPool(g, W * 1.15, 1.5, 0xffaa55, 0.3); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.045, 0.05);
+    const floor = lightPool(g, W * 1.15, 1.5, 0xffaa55, 0.3); floor.material = forShop(late(floor.material, 0, 1.4)); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.045, 0.05);
     const wall = lightPool(g, W * 1.1, 1.7, 0xffb468, 0.2); wall.position.set(0, 1.75, -1.185);
     // signboard, its hood and lamps
     const sy = 2.56;
@@ -805,7 +818,7 @@ export function buildStalls(root) {
     for (const s of [-0.6, 0.6]) {
       B(g, 0.012, 0.012, 0.12, '#1c1a18', s, 2.81, 0.04);
       C(g, 0.018, 0.045, 0.045, '#1c1a18', s, 2.8, 0.1, SHINY);
-      mesh(g, geo('spot', () => new T.BoxGeometry(0.04, 0.008, 0.04), '#ffffff'), bulbMat, s, 2.776, 0.1);
+      mesh(g, geo('spot', () => new T.BoxGeometry(0.04, 0.008, 0.04), '#ffffff'), forShop(bulbMat), s, 2.776, 0.1);
     }
     noren(g, i, W, 2.27, -0.09);
     // lanterns at the ends, sometimes a row
@@ -830,9 +843,11 @@ export function buildStalls(root) {
     for (const side of [1, -1]) {
       const i = side > 0 ? k : n + k;
       const x = side * (LAYOUT.stallStartX + W * (k + 0.5));
+      openShop = SHOPS[i][6] === 'ramen';
       const g = shell(x, W, i);
       FILL[SHOPS[i][6]](g, W, i);
       SPILL[SHOPS[i][6]](g, W / 2 - 0.3);
+      openShop = false;
     }
   }
 
@@ -918,11 +933,11 @@ export function buildStalls(root) {
     // wall lamps, hanging planters and a notice board either side
     B(back, 0.04, 0.04, 0.16, '#2a2420', s * 1.6, 2.64, 0.08);
     C(back, 0.035, 0.1, 0.08, '#3a5048', s * 1.6, 2.62, 0.17, SHINY);
-    mesh(back, geo('bulb', () => new T.SphereGeometry(0.035, 8, 6), '#ffffff'), bulbMat, s * 1.6, 2.57, 0.17);
+    mesh(back, geo('bulb', () => new T.SphereGeometry(0.035, 8, 6), '#ffffff'), wallBulbMat, s * 1.6, 2.57, 0.17);
     const spill = lightPool(back, 1.3, 1.3, 0xffa858, 0.28); spill.position.set(s * 1.6, 2.25, 0.02);
     B(back, 0.42, 0.025, 0.16, '#7a5030', s * 2.08, 2.0, 0.08);
     for (let k = 0; k < 3; k++) pot(back, s * (1.95 + k * 0.13), 2.012, 0.08, 0.045);
-    lantern(back, s < 0 ? 0 : 1, s * 0.98, 2.74, 0.14);
+    lantern(back, s < 0 ? 0 : 1, s * 0.98, 2.74, 0.14, 1, wallLanternMat);
   }
   B(back, 0.3, 0.4, 0.02, '#7a5030', -2.2, 1.95, 0.012);
   for (let k = 0; k < 6; k++) card(back, -2.27 + (k % 2) * 0.13, 1.83 + Math.floor(k / 2) * 0.12, 0.025, 0.11, 0.1);
@@ -951,5 +966,5 @@ export function buildStalls(root) {
     coal.color.copy(coalBase).multiplyScalar(0.85 + Math.sin(seconds * 7) * 0.09 + Math.sin(seconds * 17.3) * 0.06);
   }
   update(0);
-  return { update };
+  return { update, lanterns: lanterns.map((l) => l.g) };
 }

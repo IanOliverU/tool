@@ -807,14 +807,22 @@ export function buildProps(root) {
     for (const x of [0, 128, 256]) chars.forEach((c, i) => words(g, c, x, 128 + (i - (chars.length - 1) / 2) * 58, 74, 56, ink));
   });
   const lanterns = {};
-  const lanternMat = (kind) => (lanterns[kind] ||= glow(0xffffff, 1.55, {
-    map: kind === 'red' ? lanternMap('#e04a24', 'rgba(110,20,6,.55)', '#1c0804', 'おでん')
-      : kind === 'white' ? lanternMap('#f8e4b4', 'rgba(130,90,40,.45)', '#3a1408', 'らーめん')
-        : lanternMap('#e87028', 'rgba(110,40,6,.5)', '#2a0c02', 'やきとり'),
-  }));
+  const lanternMat = (kind) => {
+    if (!lanterns[kind]) {
+      lanterns[kind] = glow(0xffffff, 1.55, {
+        map: kind === 'red' ? lanternMap('#e04a24', 'rgba(110,20,6,.55)', '#1c0804', 'おでん')
+          : kind === 'white' ? lanternMap('#f8e4b4', 'rgba(130,90,40,.45)', '#3a1408', 'らーめん')
+            : lanternMap('#e87028', 'rgba(110,40,6,.5)', '#2a0c02', 'やきとり'),
+      });
+      lanterns[kind].userData.late = 0.07; // the carts pack up at midnight (daytime.js)
+    }
+    return lanterns[kind];
+  };
   function lantern(parent, x, y, z, kind, s = 1) {
     const g = group(parent, x, y, z);
     g.scale.setScalar(s);
+    g.userData.drop = 0; // the pivot is at its middle
+    (props.userData.lanterns ||= []).push(g);
     lathe(g, 'lantern', [[0.055, -0.15], [0.105, -0.12], [0.13, -0.06], [0.136, 0], [0.13, 0.06], [0.105, 0.12], [0.055, 0.15]], lanternMat(kind), 0, 0, 0, 24);
     for (const d of [-0.165, 0.165]) cyl(g, 0.062, 0.035, dark, 0, d, 0, 18);
     rod(g, [0, 0.18, 0], [0, 0.29, 0], 0.003, dark, 4);
@@ -860,7 +868,7 @@ export function buildProps(root) {
     rod(g, [-0.76, 1.77, 0.275], [0.76, 1.77, 0.275], 0.01, wood);
     // warm back wall, shelf and bottles
     box(g, 1.52, 0.5, 0.02, darkWood, 0, 1.35, -0.25);
-    noShadow(box(g, 1.4, 0.022, 0.03, glow(0xffc878, 2.4), 0, 1.76, -0.19));
+    noShadow(box(g, 1.4, 0.022, 0.03, glow(0xffc878, 2.4), 0, 1.76, -0.19)).material.userData.late = 0.06;
     box(g, 1.48, 0.022, 0.1, wood, 0, 1.3, -0.19);
     for (let i = 0; i < 12; i++) {
       const bx = -0.66 + i * 0.12;
@@ -895,8 +903,11 @@ export function buildProps(root) {
       for (let i = 0; i < 3; i++) rod(g, [sx + Math.cos(i * 2.094) * 0.1, 0, 0.29 + Math.sin(i * 2.094) * 0.08], [sx + Math.cos(i * 2.094) * 0.05, 0.45, 0.29 + Math.sin(i * 2.094) * 0.05], 0.015, darkWood);
     }
     const floor = lightPool(g, 2.6, 1.5, 0xff9040, 0.42);
+    floor.material.userData.late = 0;
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.018, 0.7);
-    lightPool(g, 1.5, 0.75, 0xffa050, 0.22).position.set(0, 1.45, -0.236);
+    const back = lightPool(g, 1.5, 0.75, 0xffa050, 0.22);
+    back.position.set(0, 1.45, -0.236);
+    back.material.userData.late = 0.1;
   }
 
   /* =====================================================================

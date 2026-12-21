@@ -482,6 +482,15 @@ function canopy(p, M) {
 
 function tubes(p, M) {
   const tube = glow('#fff1d6', 3);
+  // every third tube is a street lamp and stays on at midnight; the rest (and their pools) go out
+  const off = tube.clone();
+  off.userData.late = 0.05;
+  const offPools = new Map();
+  const out = (pool) => {
+    let m = offPools.get(pool.material);
+    if (!m) { offPools.set(pool.material, (m = pool.material.clone())); m.userData.late = 0.1; }
+    pool.material = m;
+  };
   const Z = 1.6, Y = 2.765;
   for (let k = -8; k <= 8; k++) {
     const x = k * 2.4;
@@ -489,7 +498,7 @@ function tubes(p, M) {
     box(p, 1.26, 0.045, 0.16, M.white, x, Y + 0.05, Z);
     box(p, 1.18, 0.02, 0.09, M.steelLight, x, Y + 0.082, Z);
     for (const s of [-1, 1]) {
-      flat(railX(p, 0.016, 1.14, tube, x, Y + 0.008, Z + s * 0.038, 8));
+      flat(railX(p, 0.016, 1.14, k % 3 ? off : tube, x, Y + 0.008, Z + s * 0.038, 8));
       box(p, 0.035, 0.05, 0.13, M.galv, x + s * 0.6, Y + 0.018, Z);
       box(p, 0.01, RY - Y - 0.05, 0.01, M.galv, x + s * 0.46, (RY + Y + 0.05) / 2, Z);
     }
@@ -498,6 +507,7 @@ function tubes(p, M) {
       lay(pool).position.set(x, 0.006, 1.45);
       const up = lightPool(p, 1.7, 0.55, 0xffe6bd, 0.1); // spill on the sheet above
       up.rotation.x = PI / 2; up.position.set(x, RY + 0.045, Z);
+      if (k % 3) { out(pool); out(up); }
     }
   }
 }
