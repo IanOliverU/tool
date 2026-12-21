@@ -81,12 +81,20 @@ export function buildOptions(options = []) {
   }
   for (const o of options) {
     vals[o.id] = o.value;
-    let ctrl;
+    let ctrl, chips = null;
+    const markChips = () => chips?.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-checked', String(c.dataset.v === String(vals[o.id]))));
     const out = el('span', { class: 'val' });
     const sync = () => { if (o.type === 'range') out.textContent = o.format ? o.format(vals[o.id]) : vals[o.id]; };
     if (o.type === 'select') {
       ctrl = el('select', {}, o.choices.map(([v, l]) => el('option', { value: v, ...(String(v) === String(o.value) ? { selected: true } : {}) }, l)));
-      ctrl.onchange = () => { vals[o.id] = ctrl.value; refresh(); };
+      ctrl.onchange = () => { vals[o.id] = ctrl.value; refresh(); markChips(); };
+      // a few choices read better as buttons than as a drop-down (shown on the machine screen only, see the css)
+      if (o.choices.length <= 8) {
+        chips = el('div', { class: 'chips', role: 'radiogroup' }, o.choices.map(([v, l]) => el('button', {
+          type: 'button', class: 'chip', role: 'radio', 'data-v': String(v),
+          onclick: () => { ctrl.value = v; ctrl.onchange(); },
+        }, String(l).replace(/^Fit within /, 'Max ').replace(/^Original size$/, 'Original'))));
+      }
     } else if (o.type === 'check') {
       ctrl = el('input', { type: 'checkbox', ...(o.value ? { checked: true } : {}) });
       ctrl.onchange = () => { vals[o.id] = ctrl.checked; refresh(); };
@@ -96,7 +104,8 @@ export function buildOptions(options = []) {
     }
     sync();
     const wrap = el('label', { class: 'opt' + (o.type === 'check' ? ' check' : '') },
-      o.type === 'check' ? [ctrl, o.label] : [o.label, ctrl], o.type === 'range' ? out : null);
+      o.type === 'check' ? [ctrl, el('span', { class: 'sw' }), o.label] : [el('span', { class: 'lab' }, o.label), chips, ctrl], o.type === 'range' ? out : null);
+    markChips();
     fields.push({ o, wrap });
     box.append(wrap);
   }

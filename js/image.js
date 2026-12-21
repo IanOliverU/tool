@@ -1,4 +1,5 @@
 import { baseName } from './ui.js';
+import { makePdf, jpegBytes } from './pdf.js';
 
 const FORMATS = {
   png: { mime: 'image/png', ext: 'png', label: 'PNG' },
@@ -8,6 +9,7 @@ const FORMATS = {
   avif: { mime: 'image/avif', ext: 'avif', label: 'AVIF' },
   bmp: { mime: 'image/bmp', ext: 'bmp', label: 'BMP' },
   ico: { mime: 'image/x-icon', ext: 'ico', label: 'ICO' },
+  pdf: { mime: 'application/pdf', ext: 'pdf', label: 'PDF' },
 };
 const LOSSY = ['jpg', 'jpeg', 'webp', 'avif'];
 
@@ -94,7 +96,9 @@ export const tool = {
     { id: 'format', label: 'Convert to', type: 'select', value: 'png',
       choices: Object.entries(FORMATS).filter(([k]) => k !== 'jpeg').map(([k, f]) => [k, f.label]).concat([['jpeg', 'JPEG']]) },
     { id: 'quality', label: 'Quality', type: 'range', min: 0.1, max: 1, step: 0.01, value: 0.92, format: (v) => `${Math.round(v * 100)}%`, show: (v) => LOSSY.includes(v.format) },
-    { id: 'scale', label: 'Resize', type: 'select', value: '1', choices: [['1', 'Original size'], ['0.75', '75%'], ['0.5', '50%'], ['0.25', '25%'], ['max2048', 'Fit within 2048px'], ['max1024', 'Fit within 1024px'], ['max512', 'Fit within 512px']] },
+    { id: 'scale', label: 'Resize', type: 'select', value: '1', choices: [['1', 'Original size'], ['0.75', '75%'], ['0.5', '50%'], ['0.25', '25%'], ['max2048', 'Fit within 2048px'], ['max1024', 'Fit within 1024px'], ['max512', 'Fit within 512px'], ['custom', 'Custom']] },
+    { id: 'width', label: 'Width px (blank = auto)', type: 'number', min: 1, max: 8000, step: 1, value: '', show: (v) => v.scale === 'custom' },
+    { id: 'height', label: 'Height px (blank = auto)', type: 'number', min: 1, max: 8000, step: 1, value: '', show: (v) => v.scale === 'custom' },
     { id: 'bg', label: 'Fill transparency', type: 'color', value: '#ffffff', show: (v) => ['jpg', 'jpeg'].includes(v.format) },
   ],
   async process(file, o, progress) {
@@ -102,15 +106,21 @@ export const tool = {
     const img = await decodeImage(file);
     progress(0.3, 'decoding…');
     const sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height;
-    let k = 1;
-    if (o.scale.startsWith('max')) k = Math.min(1, Number(o.scale.slice(3)) / Math.max(sw, sh));
+    let k = 1, custom = null;
+    if (o.scale === 'custom') {
+      // one side given keeps the shape; both given stretches to exactly that
+      const cw = Math.min(8000, Math.max(0, Math.round(Number(o.width) || 0)));
+      const ch = Math.min(8000, Math.max(0, Math.round(Number(o.height) || 0)));
+      if (cw || ch) custom = [cw || Math.max(1, Math.round(sw * ch / sh)), ch || Math.max(1, Math.round(sh * cw / sw))];
+    } else if (o.scale.startsWith('max')) k = Math.min(1, Number(o.scale.slice(3)) / Math.max(sw, sh));
     else k = Number(o.scale);
-    const w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
-    const canvas = drawToCanvas(img, { width: w, height: h, background: ['jpg', 'jpeg'].includes(o.format) ? o.bg : null });
+    const [w, h] = custom || [Math.max(1, Math.round(sw * k)), Math.max(1, Math.round(sh * k))];
+    const canvas = drawToCanvas(img, { width: w, height: h, background: ['jpg', 'jpeg', 'pdf'].includes(o.format) ? o.bg : null });
     img.close?.();
     progress(0.7, 'encoding…');
     let blob;
-    if (o.format === 'bmp') blob = bmpBlob(canvas);
+    if (o.format === 'pdf') blob = makePdf([{ jpeg: await jpegBytes(canvas), w, h, pw: Math.round(w * 0.75), ph: Math.round(h * 0.75) }]);
+    else if (o.format === 'bmp') blob = bmpBlob(canvas);
     else if (o.format === 'ico') blob = await icoBlob(canvas);
     else {
       blob = await toBlob(canvas, fmt.mime, LOSSY.includes(o.format) ? o.quality : undefined);
