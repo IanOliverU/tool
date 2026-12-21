@@ -89,11 +89,13 @@ export function buildOptions(options = []) {
       ctrl = el('select', {}, o.choices.map(([v, l]) => el('option', { value: v, ...(String(v) === String(o.value) ? { selected: true } : {}) }, l)));
       ctrl.onchange = () => { vals[o.id] = ctrl.value; refresh(); markChips(); };
       // a few choices read better as buttons than as a drop-down (shown on the machine screen only, see the css)
-      if (o.choices.length <= 8) {
+      if (o.choices.length <= 10) {
         chips = el('div', { class: 'chips', role: 'radiogroup' }, o.choices.map(([v, l]) => el('button', {
           type: 'button', class: 'chip', role: 'radio', 'data-v': String(v),
           onclick: () => { ctrl.value = v; ctrl.onchange(); },
-        }, String(l).replace(/^Fit within /, 'Max ').replace(/^Original size$/, 'Original'))));
+        }, String(l).replace(/^Fit within /, 'Max ').replace(/^Original size$/, 'Original')
+          // short enough that a whole row of rates fits on the machine screen
+          .replace(/^Keep original$/, 'Original').replace(/ \(CD\)$/, '').replace(/^([\d,]+) Hz$/, (_, n) => `${parseFloat((Number(n.replace(/,/g, '')) / 1000).toFixed(1))}k`).replace(/ kbps$/, 'k'))));
       }
     } else if (o.type === 'check') {
       ctrl = el('input', { type: 'checkbox', ...(o.value ? { checked: true } : {}) });

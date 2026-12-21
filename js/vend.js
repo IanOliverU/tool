@@ -1,6 +1,9 @@
 // What the machine's screen shows: pick a tool, load your files (preview and rename them), spin, then take the results.
 import { el, fmtSize, download, buildOptions, baseName } from './ui.js';
-import { createMascot } from './mascot.js';
+import { createMascot, NAME } from './mascot.js';
+import { coverArt } from './cover.js';
+import { player } from './player.js';
+import { watchHints } from './tips.js';
 import { duckMusic } from './music.js';
 import { press, coin, finished, oops } from './sounds.js';
 import { workStart, workStop, release, tray, settle } from './vendsfx.js';
@@ -21,7 +24,7 @@ const icon = (id) => el('i', { class: 'ico', 'aria-hidden': 'true', html: `<svg 
 const WORKING = {
   doc: ['書類を書き写しています。少々お待ちください。', 'Copying your document. Just a moment.'],
   table: ['表を並べ替えています。少々お待ちください。', 'Arranging your table. Just a moment.'],
-  bgremove: ['背景を消しています。少々お待ちください。', 'Clearing the background! The first time I fetch my cutting tools, so give me a moment.'],
+  bgremove: ['背景を消しています。少々お待ちください。', 'Clearing the background. The first time takes a little longer while the tools load.'],
   image: ['写真を現像しています。少々お待ちください。', 'Developing your picture. Please keep this tab open.'],
   mp3: ['テープを巻いています。少々お待ちください。', 'Winding the tape. Please keep this tab open.'],
   flac: ['レコードに針を落とします。少々お待ちください。', 'Needle down! Please keep this tab open.'],
@@ -32,7 +35,7 @@ const WORKING = {
 const INTRO = {
   doc: ['書類を変換します。ファイルを入れてください。', 'Document Converter: TXT, Markdown, HTML or Word goes in; PDF, text or a web page comes out.'],
   table: ['表を変換します。ファイルを入れてください。', 'Table Converter: CSV, TSV and JSON, turned into each other.'],
-  bgremove: ['背景を消します。写真を入れてください。', 'Background Remover: I cut the background out of your photo. Drop one or more photos into the machine.'],
+  bgremove: ['背景を消します。写真を入れてください。', 'Background Remover: this cuts the background out of your photo. Drop one or more photos into the machine.'],
   image: ['画像を変換します。形式を選んで、画像を入れてください。', 'Image Converter: change pictures to PNG, JPG, WEBP and more. Pick a format, then drop your pictures in.'],
   mp3: ['エムピースリーに変換します。ファイルを入れてください。', 'MP3 Converter: audio or video goes in, MP3 comes out. You can choose the bitrate and the sample rate in Hz.'],
   flac: ['フラックを変換します。ファイルを入れてください。', 'FLAC Converter: turn FLAC files into MP3, WAV, OGG, M4A or AIFF. Pick a format, then drop your files in.'],
@@ -75,13 +78,14 @@ export function createVend(street, products) {
     ['ファイルは端末の外に出ません。安心してください。', 'A promise: your files never leave your device. Everything happens right here.'],
     ['ファイルはどこにでもドラッグできます。', 'Tip: you can drop a file anywhere on the page, or paste a screenshot.'],
     ['ダウンロードの前に、名前を変えられます。', 'Tip: you can preview and rename every file before you download it.'],
-    ['何個でも一緒に入れられます。', 'Put in several files at once. I will work through them one by one.'],
+    ['何個でも一緒に入れられます。', 'You can put in several files at once. They are done one by one.'],
     ['左と右を見てください。いい夕方ですね。', 'Look left and right. Drag the street, or use your arrow keys.'],
   ];
   const hello = () => {
     const h = new Date().getHours();
     return h < 11 ? 'おはようございます！' : h < 18 ? 'こんにちは！' : 'こんばんは！';
   };
+  watchHints(screen, (jp, en) => pon.say(jp, en), () => busy);
   let tips = 0, quiet = Date.now();
   for (const ev of ['pointerdown', 'keydown', 'pointermove']) addEventListener(ev, () => { quiet = Date.now(); }, { passive: true });
   setInterval(() => {
@@ -113,7 +117,7 @@ export function createVend(street, products) {
     el('a', { class: 'btn ghost back', href: '#/' }, two('戻る', 'Back')));
   function show(view, ...parts) {
     screen.dataset.view = view;
-    screen.replaceChildren(...parts);
+    screen.replaceChildren(...parts.filter(Boolean)); // a missing part must not print as "null"
     screen.scrollTop = 0;
   }
 
@@ -132,7 +136,7 @@ export function createVend(street, products) {
         el('span', {}, 'photo · music · video · document')),
       el('nav', { class: 'quick', 'aria-label': 'Tools' }, products.map((p) => el('a', { href: `#/${p.id}` }, icon(p.id), p.name))));
     pon.compact(false);
-    pon.say(`${hello()}ファイルを入れてください。`, 'Hi, I’m Pon! Drop any file in and I’ll work out what it is.');
+    pon.say(`${hello()}ファイルを入れてください。`, `Hi, I’m ${NAME}! Drop any file here and I’ll show you what you can do with it.`);
   }
 
   /* ---------- 1. choose files ---------- */
@@ -190,7 +194,7 @@ export function createVend(street, products) {
     current = items[items.length - good.length];
     loaded();
     const skipped = all.length - good.length;
-    pon.say('受け取りました。スタートを押してください。', `Got ${items.length === 1 ? 'it' : `${items.length} files`}!${skipped ? ` I left out ${skipped} I can’t take.` : ''} Check the preview, rename if you like, then press Start.`);
+    pon.say('受け取りました。スタートを押してください。', `Got ${items.length === 1 ? 'it' : `${items.length} files`}!${skipped ? ` ${skipped} can’t be used here, so leave those out.` : ''} Check the preview, rename if you like, then press Start.`);
   }
 
   /** A player or picture for whatever this is; says so when the browser can't show it. */
@@ -207,7 +211,7 @@ export function createVend(street, products) {
     const fallback = (node) => { node.addEventListener('error', () => node.replaceWith(no())); return node; };
     if (type.startsWith('image/') || /^(png|jpe?g|webp|avif|gif|bmp|svg|ico)$/.test(e)) return fallback(el('img', { src: url, alt: `Preview of ${name}` }));
     if (type.startsWith('video/') || /^(mp4|webm|mov|mkv|avi|m4v)$/.test(e)) return fallback(el('video', { src: url, controls: true, playsinline: true }));
-    if (type.startsWith('audio/') || /^(mp3|flac|wav|ogg|m4a|aac|opus)$/.test(e)) return fallback(el('audio', { src: url, controls: true }));
+    if (type.startsWith('audio/') || /^(mp3|flac|wav|ogg|m4a|aac|opus)$/.test(e)) return player(url, (box) => box.replaceWith(no()));
     return no();
   }
 
@@ -223,6 +227,18 @@ export function createVend(street, products) {
       pane.replaceChildren(
         media(blob, out ? it.outUrl : it.url, out ? it.out.name : it.file.name),
         el('p', {}, out ? `${fmtSize(it.file.size)} → ${fmtSize(blob.size)}${it.out.info ? ' · ' + it.out.info : ''}` : `${fmtSize(it.file.size)} · original`));
+      // music shows the cover stored in the file, taken from the original
+      if (kind(it.file) === 'audio' || kind(it.file) === 'flac') {
+        coverArt(it.file).then((art) => {
+          if (!art || current !== it || !pane.isConnected) return;
+          const src = URL.createObjectURL(art);
+          const img = el('img', { class: 'cover', alt: `Cover art of ${it.name}` });
+          img.onload = img.onerror = () => URL.revokeObjectURL(src);
+          img.src = src;
+          pane.querySelector('.cover')?.remove();
+          pane.prepend(img);
+        });
+      }
       if (receipt) {
         const cell = (k, v, cls = '') => el('div', { class: 'cell ' + cls }, el('small', {}, k), el('b', {}, v));
         const diff = out ? Math.round((1 - blob.size / it.file.size) * 100) : 0;
@@ -290,7 +306,11 @@ export function createVend(street, products) {
     picture(thumb.file).then((p) => { if (stage === 'load' && items[0] === thumb) { street.load(p, ext(thumb.file.name).toUpperCase().slice(0, 4)); p?.close?.(); } });
   }
 
-  const picture = (blob) => (blob.type.startsWith('image/') ? createImageBitmap(blob).catch(() => null) : Promise.resolve(null));
+  /** What to print on the object in the machine: the image itself, or a song's cover. */
+  const picture = async (blob) => {
+    const art = blob.type.startsWith('image/') ? blob : blob.type.startsWith('video/') ? null : await coverArt(blob);
+    return art ? createImageBitmap(art).catch(() => null) : null;
+  };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   /* ---------- 3. spin ---------- */
@@ -363,7 +383,7 @@ export function createVend(street, products) {
       return;
     }
     current = first;
-    const p = await picture(first.out.blob);
+    const p = (await picture(first.out.blob)) || (await picture(first.file));
     await street.drop(p);
     street.lookAt('tray');
     street.screen('ガコン！  KLANG!', 1);

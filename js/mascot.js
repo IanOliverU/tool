@@ -5,9 +5,16 @@ import { pip } from './sounds.js';
 import { duckMusic } from './music.js';
 import { createPonClips } from './ponclips.js';
 import { createPonVoice } from './ponvoice.js';
+import { KOKO } from './koko.js';
+
+// Who looks after the machine: 'koko' (fox girl), 'pon' (raccoon) or 'nagi' (station girl). Change this one word to swap.
+export const WHO = 'koko';
+export const NAME = { koko: 'Koko', pon: 'Pon', nagi: 'Nagi' }[WHO];
+let drawing = null;
+const nagi = () => (drawing ||= fetch('assets/mascot/girl.svg').then((r) => r.text()));
 
 const INK = '#2a211b';
-const ART = `<svg viewBox="0 0 240 262" aria-hidden="true">
+const PON = `<svg viewBox="0 0 240 262" aria-hidden="true">
 <g stroke="${INK}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
   <g class="tail">
     <path d="M82 206C40 228 4 208 8 168c2-24 18-34 30-28 10 6 0 16 2 30 3 18 20 20 46 8z" fill="#a7a9b0"/>
@@ -54,9 +61,20 @@ const ART = `<svg viewBox="0 0 240 262" aria-hidden="true">
 <path class="spark" d="M214 96l4 13 13 4-13 4-4 13-4-13-13-4 13-4z" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
 </svg>`;
 
+const ART = WHO === 'koko' ? KOKO : PON;
+
 /** Pon as an image, for the cut-out beside the machine. */
-export function ponImage(mouthOpen) {
-  const hide = `.shut-l,.eye-r,${mouthOpen ? '.mouth-shut' : '.mouth-open'}{display:none}`;
+export async function ponImage(mouthOpen, { blink = false, arm = 0, tail = 0, ears = 0 } = {}) {
+  if (WHO === 'nagi') {
+    const hidden = `<style>.${mouthOpen ? 'mouth-shut' : 'mouth-open'}{display:none}</style>`;
+    const img = new Image();
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent((await nagi()).replace(/(<svg[^>]*>)/, `$1${hidden}`))}`;
+    await img.decode();
+    return img;
+  }
+  // one still picture of one moment of a gesture
+  const hide = `.shut-l,.eye-r,${mouthOpen ? '.mouth-shut' : '.mouth-open'},${blink ? '.eyes-open' : '.eyes-shut'}{display:none}`
+    + (WHO === 'koko' ? `.arm{transform:rotate(${arm}deg)}.tail{transform:rotate(${tail}deg)}.ear-l{transform:rotate(${-ears}deg)}.ear-r{transform:rotate(${ears}deg)}` : '');
   const svg = ART.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="524" ').replace('>', `><style>${hide}</style>`);
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -67,8 +85,10 @@ export function createMascot({ onSay, onTalk } = {}) {
   const jp = el('b', { class: 'jp' });
   const text = el('p', { 'aria-hidden': 'true' });
   const spoken = el('span', { class: 'sr', 'aria-live': 'polite' });
-  const bubble = el('div', { class: 'pon-bubble' }, el('small', {}, 'PON'), jp, text, spoken);
-  const art = el('button', { class: 'pon-art', title: 'Ask Pon to say it again', 'aria-label': 'Ask Pon to say it again', html: ART });
+  const bubble = el('div', { class: 'pon-bubble' }, el('small', {}, NAME.toUpperCase()), jp, text, spoken);
+  const art = el('button', { class: 'pon-art', title: `Ask ${NAME} to say it again`, 'aria-label': `Ask ${NAME} to say it again`, html: WHO === 'nagi' ? '' : ART });
+  // beside the speech bubble only her head and shoulders are shown
+  if (WHO === 'nagi') nagi().then((svg) => { art.innerHTML = svg.replace(/viewBox="[^"]*" width="\d+" height="\d+"/, 'viewBox="140 20 320 340" aria-hidden="true"'); });
   const root = el('aside', { id: 'pon' }, art, bubble);
   document.body.append(root);
 

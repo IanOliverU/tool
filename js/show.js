@@ -269,8 +269,9 @@ export function buildShow(scene, { F, kit, tween }) {
 
   /* the steel frame around the window */
   {
-    const rim = kit.rounded(-0.262, 0.578, 0.524, 0.484, 0.014);
-    rim.holes.push(kit.rounded(-0.24, 0.6, 0.48, 0.44, 0.012, new T.Path()));
+    // with its 6 mm bevel the rim spans y 0.580 to 1.046: inside the deck panel, clear of the screen bezel
+    const rim = kit.rounded(-0.262, 0.586, 0.524, 0.454, 0.014);
+    rim.holes.push(kit.rounded(-0.24, 0.6, 0.48, 0.426, 0.012, new T.Path()));
     kit.slab(rim, 0.012, kit.chrome, F - 0.004);
   }
   const home = new T.Vector3(0, Y0 + H / 2 - 0.005, F - 0.085);

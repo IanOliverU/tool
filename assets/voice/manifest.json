@@ -158,5 +158,65 @@
   "file": "pon-32.ogg",
   "duration": 3.04,
   "en": "Table Converter: CSV, TSV and JSON, turned into each other."
+ },
+ "ここにファイルを置いてください。": {
+  "file": "pon-33.ogg",
+  "duration": 1.95,
+  "en": "Drop a file here, or click to choose one."
+ },
+ "やりたいことを選んでください。": {
+  "file": "pon-34.ogg",
+  "duration": 1.97,
+  "en": "Switch what you want to do with this file."
+ },
+ "形式を選んでください。": {
+  "file": "pon-35.ogg",
+  "duration": 1.58,
+  "en": "Pick the file type you want back."
+ },
+ "そのままがおすすめです。": {
+  "file": "pon-36.ogg",
+  "duration": 1.33,
+  "en": "Sample rate: “Original” is usually best."
+ },
+ "数字が大きいほど、音がきれいです。": {
+  "file": "pon-37.ogg",
+  "duration": 2.72,
+  "en": "Bitrate: higher sounds better and makes a bigger file."
+ },
+ "そのままで大丈夫です。": {
+  "file": "pon-38.ogg",
+  "duration": 1.49,
+  "en": "Channels: keep “Original” unless you want mono."
+ },
+ "名前を変えられます。": {
+  "file": "pon-39.ogg",
+  "duration": 1.33,
+  "en": "Click the name to rename your file."
+ },
+ "ここで確認できます。": {
+  "file": "pon-40.ogg",
+  "duration": 1.55,
+  "en": "Press to preview this file."
+ },
+ "準備ができたら、スタートです。": {
+  "file": "pon-41.ogg",
+  "duration": 2.05,
+  "en": "Press Start when you are ready."
+ },
+ "ほかのファイルも追加できます。": {
+  "file": "pon-42.ogg",
+  "duration": 1.85,
+  "en": "Add more files and convert them together."
+ },
+ "最初からやり直します。": {
+  "file": "pon-43.ogg",
+  "duration": 1.43,
+  "en": "Clear everything and start over."
+ },
+ "ここから受け取れます。": {
+  "file": "pon-44.ogg",
+  "duration": 1.36,
+  "en": "Save your finished file here."
  }
 }
