@@ -43,7 +43,7 @@ export function buildDeck(ctx) {
     for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) {
       g.beginPath(); g.arc(w * (0.15 + c * 0.235), h * (0.12 + r * 0.19), h * 0.055, 0, 7); g.fill();
     }
-  }, { z: F + 0.0062 });
+  }, { z: F + 0.0068 });
 
   // how-to card in a steel bezel
   bezel(0.34, 0.17, -0.49, 0.68);
@@ -96,7 +96,7 @@ export function buildDeck(ctx) {
   }, { z: CARD });
 
   // button cluster: three recessed round buttons in a small housing
-  const BX = 0.6;
+  const BX = 0.612;
   box(0.1, 0.05, 0.006, dark, BX, 1.0, F + 0.003);
   box(0.108, 0.058, 0.004, chrome, BX, 1.0, F + 0.002);
   label(0.1, 0.012, BX, 0.968, (g, w, h) => {
@@ -123,7 +123,8 @@ export function buildDeck(ctx) {
     g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, 0, w, h * 0.06);
   }, { z: CARD, lit: true });
   const ledMat = lamp(0x40ff90, 1.8);
-  plane(0.011, 0.011, ledMat, 0.65, 0.862, F + 0.0085);
+  cyl(0.0075, 0.002, dark, 0.646, 0.856, F + 0.0075, undefined, 16).rotation.x = Math.PI / 2;
+  cyl(0.0048, 0.002, ledMat, 0.646, 0.856, F + 0.0085, undefined, 16).rotation.x = Math.PI / 2;
 
   /* ---------- lower right: return lever, price strip, stickers ---------- */
   // coin return: a steel ring with a vermilion push cap
@@ -138,8 +139,8 @@ export function buildDeck(ctx) {
     map: tex(750, 150, (g, w, h) => {
       g.fillStyle = '#0d0a07'; g.fillRect(0, 0, w, h);
       g.shadowColor = AMBER; g.shadowBlur = 14;
-      put(g, '無料', w * 0.16, h * 0.5, h * 0.62, AMBER, { weight: 900 });
-      put(g, 'FREE', w * 0.4, h * 0.5, h * 0.52, AMBER, { weight: 800, font: MONO, spacing: 3 });
+      put(g, '無料', w * 0.15, h * 0.5, h * 0.5, AMBER, { weight: 900 });
+      put(g, 'FREE', w * 0.425, h * 0.5, h * 0.42, AMBER, { weight: 800, font: MONO, spacing: 3, max: w * 0.23 });
       put(g, '¥0', w * 0.75, h * 0.5, h * 0.72, '#ffe0a8', { weight: 800, font: MONO });
       g.shadowBlur = 0;
       g.fillStyle = 'rgba(255,200,120,0.35)'; g.fillRect(w * 0.285, h * 0.2, 2, h * 0.6); g.fillRect(w * 0.56, h * 0.2, 2, h * 0.6);
@@ -166,9 +167,9 @@ export function buildDeck(ctx) {
       put(g, 'OK', r, r * 1.3, r * 0.3, '#1a2240', { weight: 800, font: MONO });
     }),
   });
-  plane(0.058, 0.058, holo, 0.66, 0.69, F + 0.0075);
+  plane(0.05, 0.05, holo, 0.61, 0.921, F + 0.0075);
   // warning sticker: yellow triangle and a line of text
-  label(0.085, 0.034, 0.645, 0.63, (g, w, h) => {
+  label(0.085, 0.034, 0.47, 0.607, (g, w, h) => {
     g.fillStyle = '#f2c230'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#17120c'; g.fillRect(0, 0, w, h * 0.09); g.fillRect(0, h * 0.91, w, h * 0.09);
     g.beginPath(); g.moveTo(w * 0.13, h * 0.2); g.lineTo(w * 0.23, h * 0.78); g.lineTo(w * 0.03, h * 0.78); g.closePath(); g.fill();

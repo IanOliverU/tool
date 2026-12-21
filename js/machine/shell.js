@@ -188,8 +188,8 @@ export function buildShell(ctx) {
     const T_ = (g2, s, x, y, size, color, font = JP, align = 'left', wt = 700) => {
       g2.fillStyle = color; g2.textAlign = align; g2.textBaseline = 'middle'; g2.font = `${wt} ${size}px ${font}`; g2.fillText(s, x, y);
     };
-    // serial plate under the window
-    dec(-0.0, 0.5775, 0.2, 0.021, ['#ece6d4', 150, 150], (g2, w, h) => {
+    // serial plate on the deck, above the readout
+    dec(-0.5, 0.95, 0.2, 0.021, ['#ece6d4', 150, 150], (g2, w, h) => {
       g2.strokeStyle = '#7d7666'; g2.lineWidth = 1; g2.strokeRect(0.5, 0.5, w - 1, h - 1);
       g2.fillStyle = '#1b1814';
       for (let i = 0; i < 26; i++) g2.fillRect(5 + i * 2.1 + (i % 3) * 0.4, 3, 1 + (i % 3 === 0 ? 0.8 : 0), h - 6);
@@ -203,8 +203,8 @@ export function buildShell(ctx) {
       T_(g2, a, sw / 2, sh * 0.34, sh * 0.34, fg, JP, 'center');
       T_(g2, b, sw / 2, sh * 0.72, sh * 0.26, fg, MONO, 'center');
     });
-    sticker(-0.34, 0.5775, 0.034, 0.03, '#d9e6cf', '#24512e', '点検済', 'R8.03');
-    sticker(0.3, 0.5775, 0.034, 0.03, '#f0e0b8', '#7b3a1c', '安全', 'PSE');
+    sticker(-0.345, 0.95, 0.034, 0.03, '#d9e6cf', '#24512e', '点検済', 'R8.03');
+    sticker(0.312, 0.89, 0.034, 0.03, '#f0e0b8', '#7b3a1c', '安全', 'PSE');
     sticker(-0.635, 0.252, 0.05, 0.036, '#e9ecef', '#223a66', '保守点検', '2026-09');
     sticker(-0.575, 0.252, 0.044, 0.036, '#f3d9cf', '#8a2d1b', '要確認', 'CHECK');
     // warning triangle
@@ -492,12 +492,12 @@ export function buildShell(ctx) {
     const hs = instanced(new T.CylinderGeometry(0.0034, 0.0034, 0.002, 8), darkSteel, [-1, 1].flatMap((a) => [-1, 1].map((b) => ({ p: [-0.708 + a * 0.011, y + b * 0.034, F + 0.0033], r: [Math.PI / 2, 0, 0] }))));
     hs.name = 'hinge screws';
   }
-  // key lock beside the tray: steel plate, brass cylinder, key slot
-  ring(0.627, 0.5535, 0.056, 0.043, 0.008, 0.633, 0.559, 0.044, 0.031, 0.005, steel, F + 0.0012, 0.0008, 0.0014);
-  bit(new T.CylinderGeometry(0.0125, 0.0125, 0.005, 20), darkSteel, 0.655, 0.575, F + 0.0035).rotation.x = Math.PI / 2;
-  bit(new T.CylinderGeometry(0.0098, 0.0098, 0.005, 20), brass, 0.655, 0.575, F + 0.0052).rotation.x = Math.PI / 2;
-  bx(0.0022, 0.0125, 0.002, rubber, 0.655, 0.575, F + 0.0082).rotation.z = 0.35;
-  for (const dx of [-0.019, 0.019]) bit(new T.CylinderGeometry(0.0028, 0.0028, 0.002, 8), darkSteel, 0.655 + dx, 0.575, F + 0.0032).rotation.x = Math.PI / 2;
+  // key lock beside the price strip: steel plate, brass cylinder, key slot
+  ring(0.614, 0.6465, 0.056, 0.043, 0.008, 0.62, 0.652, 0.044, 0.031, 0.005, steel, F + 0.0012, 0.0008, 0.0014);
+  bit(new T.CylinderGeometry(0.0125, 0.0125, 0.005, 20), darkSteel, 0.642, 0.668, F + 0.0035).rotation.x = Math.PI / 2;
+  bit(new T.CylinderGeometry(0.0098, 0.0098, 0.005, 20), brass, 0.642, 0.668, F + 0.0052).rotation.x = Math.PI / 2;
+  bx(0.0022, 0.0125, 0.002, rubber, 0.642, 0.668, F + 0.0082).rotation.z = 0.35;
+  for (const dx of [-0.019, 0.019]) bit(new T.CylinderGeometry(0.0028, 0.0028, 0.002, 8), darkSteel, 0.642 + dx, 0.668, F + 0.0032).rotation.x = Math.PI / 2;
 
   /* ---------- roof with drip edge and vents ---------- */
   bx(1.49, 0.01, 0.69, darkSteel, 0, 2.237, 0.0);

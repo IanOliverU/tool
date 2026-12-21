@@ -59,7 +59,7 @@ export function buildTray(ctx) {
   // sill: a steel anti-theft lip standing up at the front, low enough that nothing hides behind it
   box(TRAY.w + 0.04, 0.056, 0.026, chrome, 0, FLOOR - 0.006, F - 0.012);
   box(TRAY.w - 0.04, 0.008, 0.012, dark, 0, FLOOR + 0.02, F - 0.012);       // rubber strip along its top
-  box(TRAY.w + 0.07, 0.014, 0.05, chrome, 0, TRAY.y - 0.003, F + 0.008);    // step under the opening
+  box(0.944, 0.014, 0.036, chrome, 0, TRAY.y - 0.003, F + 0.001);   // step under the opening, shallow so it does not hide the plate
 
   // flap: hinged at the top, pushed in and resting up under the ceiling, behind the item area
   const hinge = new T.Group(); hinge.position.set(0, TOP - 0.006, 0.12); hinge.rotation.x = -0.33; scene.add(hinge);
@@ -72,29 +72,27 @@ export function buildTray(ctx) {
   }
 
   /* ---------- bezel: steel frame, rubber gasket, screws ---------- */
-  box(0.98, 0.032, 0.05, chrome, 0, TOP + 0.02, F + 0.01);                   // hood over the opening
+  // hood over the opening: kept under the panel's top line (y 0.546) and the section seam (y 0.56) drawn by shell.js
+  const HOOD = TOP + 0.009;
+  box(0.944, 0.018, 0.05, chrome, 0, HOOD, F + 0.01);
   for (const s of [-1, 1]) box(0.028, TRAY.h + 0.03, 0.04, chrome, s * 0.458, (TRAY.y + TOP) / 2, F + 0.006);
   box(0.9, 0.014, 0.012, dark, 0, TOP - 0.004, F + 0.002);                   // gaskets inside the frame
   for (const s of [-1, 1]) box(0.012, TRAY.h - 0.02, 0.012, dark, s * 0.445, (TRAY.y + TOP) / 2, F + 0.002);
-  box(0.96, 0.012, 0.008, dark, 0, TOP + 0.036, F + 0.036);                  // shadow line under the hood edge
 
   // status LED on the hood: slow pulse while idle, fast while a file is being processed
-  cyl(0.011, 0.008, dark, 0.41, TOP + 0.02, F + 0.037, undefined, 16).rotation.x = Math.PI / 2;
+  cyl(0.0075, 0.008, dark, 0.41, HOOD, F + 0.037, undefined, 16).rotation.x = Math.PI / 2;
   const ledMat = new T.MeshBasicMaterial({ color: 0xff5a30, toneMapped: false });
-  const led = mesh(new T.SphereGeometry(0.0072, 14, 10), ledMat, 0.41, TOP + 0.02, F + 0.04);
+  const led = mesh(new T.SphereGeometry(0.0048, 14, 10), ledMat, 0.41, HOOD, F + 0.04);
   led.castShadow = false;
   onUpdate((t, busy) => { const k = busy ? 0.55 + 0.45 * Math.sin(t * 14) : 0.5 + 0.35 * Math.sin(t * 2); ledMat.color.setRGB(1 * k + 0.1, 0.35 * k, 0.19 * k); });
 
   // screws: round heads with a slot, placed once as instances
-  const spots = [
-    [-0.458, TOP + 0.02], [0.458, TOP + 0.02], [-0.458, TRAY.y - 0.01], [0.458, TRAY.y - 0.01],
-    [-0.24, TOP + 0.02], [0.24, TOP + 0.02], [-0.24, TRAY.y - 0.01], [0.24, TRAY.y - 0.01],
-  ];
+  const spots = [-0.458, -0.24, 0.24, 0.458].map((x) => [x, HOOD]);
   const heads = new T.InstancedMesh(new T.CylinderGeometry(0.0065, 0.0065, 0.005, 12).rotateX(Math.PI / 2), chrome, spots.length);
   const slots = new T.InstancedMesh(new T.BoxGeometry(0.0095, 0.0014, 0.001), dark, spots.length);
   const m = new T.Object3D();
   spots.forEach(([x, y], i) => {
-    const zz = y > 0.45 ? F + 0.0365 : F + 0.0185;
+    const zz = F + 0.0365;
     m.rotation.set(0, 0, 0); m.position.set(x, y, zz); m.updateMatrix(); heads.setMatrixAt(i, m.matrix);
     m.rotation.z = (i * 0.9) % 3; m.position.z = zz + 0.0028; m.updateMatrix(); slots.setMatrixAt(i, m.matrix);
   });
@@ -103,7 +101,7 @@ export function buildTray(ctx) {
 
   /* ---------- small print ---------- */
   // pick-up plate under the opening, with arrows pointing up at it
-  label(0.58, 0.052, 0, 0.147, (g, w, h) => {
+  label(0.52, 0.042, 0, 0.165, (g, w, h) => {
     rr(g, 0, 0, w, h, h * 0.2); g.fillStyle = '#f5f0e2'; g.fill();
     rr(g, 3, 3, w - 6, h - 6, h * 0.16); g.lineWidth = 3; g.strokeStyle = '#201a14'; g.stroke();
     g.fillStyle = '#c8452c';
@@ -116,7 +114,7 @@ export function buildTray(ctx) {
   }, { px: 1700 });
 
   // yellow caution sticker
-  label(0.2, 0.15, -0.585, 0.38, (g, w, h) => {
+  label(0.17, 0.128, -0.578, 0.38, (g, w, h) => {
     rr(g, 0, 0, w, h, w * 0.04); g.fillStyle = '#f4c542'; g.fill();
     rr(g, 5, 5, w - 10, h - 10, w * 0.03); g.lineWidth = 4; g.strokeStyle = '#201a14'; g.stroke();
     g.fillStyle = '#201a14';
@@ -128,7 +126,7 @@ export function buildTray(ctx) {
   });
 
   // louvres on the right: a recessed grille with angled steel slats
-  label(0.17, 0.15, 0.585, 0.38, (g, w, h) => {
+  label(0.17, 0.15, 0.578, 0.38, (g, w, h) => {
     rr(g, 0, 0, w, h, 8); g.fillStyle = '#0f0d0b'; g.fill();
     for (let i = 0; i < 8; i++) {
       const y = h * 0.07 + i * (h * 0.115);
@@ -139,8 +137,8 @@ export function buildTray(ctx) {
     rr(g, 2, 2, w - 4, h - 4, 7); g.lineWidth = 3; g.strokeStyle = '#a9a398'; g.stroke();
   });
 
-  // lower vent slots along the base
-  label(1.1, 0.05, 0, 0.088, (g, w, h) => {
+  // lower vent slots along the base, above the panel's bottom line (y 0.09) and the seam (y 0.075)
+  label(1.1, 0.033, 0, 0.116, (g, w, h) => {
     const n = 22, gap = w / n;
     for (let i = 0; i < n; i++) {
       rr(g, i * gap + gap * 0.18, h * 0.12, gap * 0.64, h * 0.76, h * 0.3); g.fillStyle = '#0d0b09'; g.fill();
