@@ -33,6 +33,21 @@ float ssNoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(ssHash(i), ssHash(i + vec2(1.0, 0.0)), f.x), mix(ssHash(i + vec2(0.0, 1.0)), ssHash(i + vec2(1.0)), f.x), f.y);
 }
+/** Coverage of one lying leaf at q (radius about 1): a five-lobed maple with its stem, or a notched sakura petal. */
+float ssLeaf(vec2 q, float maple, float aa) {
+  float len = length(q);
+  if (maple > 0.5) {
+    float a = atan(q.x, q.y);
+    float lobe = pow(0.5 + 0.5 * cos(5.0 * a), 1.7);
+    float r = 0.34 + 0.66 * lobe + 0.05 * cos(20.0 * a) * lobe;
+    float blade = 1.0 - smoothstep(r - aa, r + aa, len);
+    float stem = (1.0 - smoothstep(0.035, 0.035 + aa, abs(q.x + q.y * 0.08))) * step(-1.12, q.y) * step(q.y, -0.2);
+    return max(blade, stem);
+  }
+  float wide = 0.66 * (0.5 + 0.5 * smoothstep(-1.0, 0.45, q.y));
+  float body = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, length(vec2(q.x / wide, q.y)));
+  return body * (1.0 - smoothstep(-aa, aa, q.y - 0.68 - abs(q.x) * 1.5));
+}
 `;
 const FRAG_BODY = `#include <normal_fragment_maps>
 {
@@ -63,18 +78,37 @@ const FRAG_BODY = `#include <normal_fragment_maps>
       float lw = smoothstep(0.62, 0.92, cUp) * mix(1.0, 0.1, smoothstep(0.25, 1.1, sw.y));
       // only up here on the walkway: not the road, roofs or cars below
       lw *= step(-0.3, sw.y) * step(-3.2, sw.z) * step(sw.z, 3.5) * step(abs(sw.x), 22.0);
-      lw *= 1.0 - smoothstep(0.3, 0.8, length(fwidth(sw.xz)) * 24.0);
+      // maple leaves in autumn (an orange litA), sakura petals in spring (a pale one)
+      float maple = 1.0 - smoothstep(0.3, 0.45, uLitA.g);
+      float cell = mix(0.085, 0.145, maple);
+      float px = length(fwidth(sw.xz)) / cell; // one screen pixel, in cells
+      lw *= 1.0 - smoothstep(0.16, 0.42, px);
       if (lw > 0.01) {
         float clump = smoothstep(0.38, 0.85, ssNoise(sw.xz * 1.1));
         float edge = smoothstep(0.1, -0.55, sw.z) + smoothstep(2.9, 3.35, sw.z);
-        float dens = uLit * (0.07 + 0.55 * clump + 0.4 * edge);
-        vec2 g = sw.xz * 24.0;
-        vec2 id = floor(g), f = fract(g) - 0.5;
-        vec2 o = (vec2(ssHash(id + 7.1), ssHash(id + 3.3)) - 0.5) * 0.55;
-        float on = step(ssHash(id), dens) * (1.0 - smoothstep(0.16, 0.3, length(f - o)));
-        vec3 lc = mix(uLitA, uLitB, ssHash(id + 1.9));
-        diffuseColor.rgb = mix(diffuseColor.rgb, lc, on * lw);
-        roughnessFactor = mix(roughnessFactor, 0.75, on * lw);
+        float dens = uLit * (0.05 + 0.34 * clump + 0.3 * edge);
+        // two staggered grids, so no rows show
+        for (int layer = 0; layer < 2; layer++) {
+          vec2 g = sw.xz / cell + float(layer) * vec2(0.47, 0.61);
+          vec2 id = floor(g) + float(layer) * 57.0, f = fract(g) - 0.5;
+          if (ssHash(id) > dens) continue;
+          vec2 o = (vec2(ssHash(id + 7.1), ssHash(id + 3.3)) - 0.5) * 0.2;
+          float turn = ssHash(id + 5.7) * 6.2832, size = 0.3 + 0.09 * ssHash(id + 2.2);
+          mat2 rot = mat2(cos(turn), -sin(turn), sin(turn), cos(turn));
+          vec2 q = rot * (f - o) / size; // the leaf is about 1 across the radius here
+          float aa = max(px / size, 0.04);
+          float on = ssLeaf(q, maple, aa);
+          float shade = ssLeaf(q + rot * vec2(-0.12, 0.14), maple, aa * 2.0) * (1.0 - on);
+          diffuseColor.rgb *= 1.0 - 0.35 * shade * lw; // it lies on the paving, a little lifted
+          vec3 lc = mix(uLitA, uLitB, ssHash(id + 1.9));
+          float a = atan(q.x, q.y);
+          float vein = maple * (1.0 - smoothstep(0.02, 0.02 + aa, abs(sin(a * 2.5)) * length(q) * 0.4)) * step(abs(a), 2.6);
+          vein = max(vein, (1.0 - maple) * (1.0 - smoothstep(0.02, 0.02 + aa, abs(q.x))) * step(q.y, 0.1));
+          lc *= (0.82 + 0.3 * smoothstep(-0.7, 0.7, q.x)) * (1.0 - 0.3 * vein);
+          lc = mix(lc, lc * vec3(1.0, 0.8, 0.85), (1.0 - maple) * smoothstep(0.1, -0.9, q.y)); // petals blush at the base
+          diffuseColor.rgb = mix(diffuseColor.rgb, lc, on * lw);
+          roughnessFactor = mix(roughnessFactor, 0.75, on * lw);
+        }
       }
     }
   }

@@ -197,7 +197,7 @@ export function buildStalls(root) {
       g.strokeStyle = ink; g.lineWidth = 5; g.strokeRect(x + 9, y + 9, w - 18, 494);
       g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
       const chars = [...t], step = Math.min(110, 460 / chars.length);
-      chars.forEach((ch, k) => { g.font = `800 ${step * 0.82}px ${JP}`; g.fillText(ch === 'ー' ? '｜' : ch, x + w / 2, 256 + (k - (chars.length - 1) / 2) * step); });
+      chars.forEach((ch, k) => { g.font = `800 ${step * 0.82}px ${JP}`; g.fillText(ch === 'ー' ? '｜' : ch, x + w / 2, y + 256 + (k - (chars.length - 1) / 2) * step); });
     });
   });
   const vertMat = late(lit(vertTex, 0.75), 0.04, 1.6);
@@ -270,7 +270,7 @@ export function buildStalls(root) {
     });
   });
   const lanternMat = late(glow(0xffffff, 1.2, { map: lanternTex }), 0.12, 1.6);
-  const wallLanternMat = late(lanternMat.clone(), 0.6); // the pair beside the Kitbag machine
+  const wallLanternMat = late(lanternMat.clone(), 0.6); // the pair beside the Gakon machine
   const lanternGeos = [0, 1, 2, 3].map((i) => {
     const pts = [[0.05, -0.135], [0.088, -0.11], [0.108, -0.055], [0.114, 0], [0.108, 0.055], [0.088, 0.11], [0.05, 0.135]].map(([x, y]) => new T.Vector2(x, y));
     const g = new T.LatheGeometry(pts, 14, Math.PI, Math.PI * 2);
@@ -425,14 +425,16 @@ export function buildStalls(root) {
       for (let i = 0; i < 3; i++) { jar(g, -0.55 + i * 0.6, h, -0.36, '#3a1c10', 0.03, 0.11); C(g, 0.035, 0.03, 0.11, '#c8a060', -0.47 + i * 0.6, h + 0.055, -0.37); }
       box(g, W - 0.3, 0.86, 0.36, darkWood, 0, 0.43, -0.98);
       for (const x of [-0.55, 0.15]) {
-        C(g, 0.17, 0.17, 0.28, '#b8bcc0', x, 1.01, -0.95, SHINY, 16);
+        C(g, 0.17, 0.17, 0.28, '#6e757c', x, 1.01, -0.95, SHINY, 16);
+        C(g, 0.173, 0.173, 0.022, '#3e444a', x, 0.95, -0.95, SHINY, 16);
+        for (const h of [-1, 1]) B(g, 0.05, 0.025, 0.06, '#2a2a2c', x + h * 0.185, 1.09, -0.95);
         O(g, 0.17, 0.012, '#d8dce0', x, 1.15, -0.95, SHINY).rotation.x = Math.PI / 2;
         C(g, 0.16, 0.16, 0.01, '#e8d0a0', x, 1.14, -0.95, M, 16);
         steam(g, x, 1.2, -0.95, 6, 0.6, 0.28);
       }
       along(W, 0.13, (x) => { for (let k = 0; k < 3; k++) C(g, 0.06, 0.035, 0.03, pick(['#efe6d0', '#b8341f']), x, 1.33 + k * 0.028, -1.07, SHINY); });
       along(W, 0.14, (x) => jar(g, x, 1.695, -1.07, pick(['#5a2a10', '#c8842c', '#7a3a1a', '#d8c080']), 0.045, 0.18));
-      for (let i = 0; i < 8; i++) menu(g, i % 4, -0.77 + i * 0.22, 2.02, -1.17, 0.36);
+      for (let i = 0; i < 8; i++) menu(g, i % 4, -0.77 + i * 0.22, 2.02, -1.152, 0.36);
       card(g, 0.9, 1.05, -0.12, 0.2, 0.15);
       chalkboard(g, W / 2 - 0.22, 0.06, 0);
       C(g, 0.11, 0.09, 0.4, '#3a5a6a', -W / 2 + 0.16, 0.2, 0.02, SHINY);
@@ -452,7 +454,7 @@ export function buildStalls(root) {
       }
       for (let i = 0; i < 6; i++) pot(g, -0.85 + i * 0.34, 1.8, -1.06, 0.055);
       box(g, 1.6, 0.03, 0.22, wood, 0, 1.785, -1.07);
-      poster(g, 4, W / 2 - 0.32, 2.1, -1.17, 0.26);
+      poster(g, 4, W / 2 - 0.32, 2.1, -1.152, 0.26);
     },
     books(g, W) {
       const ys = [0.12, 0.45, 0.78, 1.11, 1.44, 1.77];
@@ -487,7 +489,7 @@ export function buildStalls(root) {
       along(W, 0.2, (x) => { S(g, 0.085, '#4a8a30', x, 1.85, -1.07); S(g, 0.06, '#b8d880', x, 1.87, -1.04); });
       for (let i = 0; i < 9; i++) { const c = B(g, 0.035, 0.2, 0.035, '#f0ead8', -0.8 + i * 0.045, 2.0, -1.1); c.rotation.z = between(-0.15, 0.15); B(g, 0.03, 0.14, 0.03, '#4a8a30', -0.8 + i * 0.045, 2.16, -1.1); }
       for (let i = 0; i < 7; i++) S(g, 0.04, '#f7d63c', 0.45 + (i % 3) * 0.07, 2.05 - Math.floor(i / 3) * 0.07, -0.25, SHINY);
-      poster(g, 11, 0.45, 2.02, -1.17, 0.28);
+      poster(g, 11, 0.45, 2.02, -1.152, 0.28);
       for (const s of [-1, 1]) { C(g, 0.12, 0.09, 0.28, '#b08850', s * (W / 2 - 0.16), 0.14, 0.02); for (let k = 0; k < 5; k++) S(g, 0.05, '#c89a60', s * (W / 2 - 0.16) + between(-0.06, 0.06), 0.3, 0.02 + between(-0.05, 0.05)); }
       bulb(g, -0.55, 1.95, -0.2); bulb(g, 0.6, 1.95, -0.2);
     },
@@ -495,10 +497,10 @@ export function buildStalls(root) {
       for (let row = 0; row < 3; row++) for (let i = 0; i < 7; i++) {
         const x = -0.93 + i * 0.31, y = 1.14 + row * 0.33;
         const c = pick([...POP, ...BOOK]);
-        B(g, 0.27, 0.27, 0.012, c, x, y, -1.17);
-        if (R() < 0.7) { const d = C(g, 0.08, 0.08, 0.005, pick(POP), x + between(-0.03, 0.03), y, -1.16, SHINY, 16); d.rotation.x = Math.PI / 2; }
-        else B(g, 0.2, 0.06, 0.004, pick(POP), x, y - 0.05, -1.16);
-        B(g, 0.18, 0.018, 0.004, '#f4f0e4', x, y + 0.09, -1.158);
+        B(g, 0.27, 0.27, 0.012, c, x, y, -1.148);
+        if (R() < 0.7) { const d = C(g, 0.08, 0.08, 0.005, pick(POP), x + between(-0.03, 0.03), y, -1.138, SHINY, 16); d.rotation.x = Math.PI / 2; }
+        else B(g, 0.2, 0.06, 0.004, pick(POP), x, y - 0.05, -1.14);
+        B(g, 0.18, 0.018, 0.004, '#f4f0e4', x, y + 0.09, -1.14);
       }
       box(g, W - 0.2, 0.9, 0.3, darkWood, 0, 0.45, -1.02);
       for (let row = 0; row < 3; row++) for (let x = -1.05; x < 1.05; x += 0.028) B(g, 0.022, 0.07, 0.1, pick([...POP, ...BOOK]), x, 0.5 + row * 0.11, -0.84);
@@ -512,7 +514,7 @@ export function buildStalls(root) {
       B(g, 0.012, 0.012, 0.18, '#d8dce0', 1.08, 1.0, -0.3, SHINY).rotation.y = 0.35;
       for (let i = 0; i < 5; i++) { B(g, 0.2, 0.13, 0.05, pick(['#2a2a30', '#8a3a2a', '#d8d0bc']), -0.95 + i * 0.22, 2.08, -0.98); for (const s of [-1, 1]) O(g, 0.028, 0.006, '#c8c4bc', -0.95 + i * 0.22 + s * 0.05, 2.07, -0.95, SHINY); }
       box(g, 1.2, 0.025, 0.2, wood, -0.5, 2.0, -1.0);
-      poster(g, 7, 0.75, 2.02, -1.17, 0.27);
+      poster(g, 7, 0.75, 2.02, -1.152, 0.27);
       chalkboard(g, -W / 2 + 0.2, 0.06, 5);
     },
     camera(g, W) {
@@ -579,7 +581,7 @@ export function buildStalls(root) {
       caseGlass(g, 0, 0.62, 2.1, 0.34, -0.23, 0.42);
       along(W, 0.3, (x) => { B(g, 0.24, 0.1, 0.18, pick(['#8a2a3a', '#e8d8b0', '#4a5a30']), x, 1.37, -1.07); B(g, 0.245, 0.025, 0.185, '#d8b050', x, 1.385, -1.07); B(g, 0.2, 0.08, 0.16, pick(['#f0e4c8', '#c85a68']), x + 0.02, 1.47, -1.07); });
       along(W, 0.2, (x) => jar(g, x, 1.715, -1.07, pick(sweets), 0.055, 0.14));
-      for (let i = 0; i < 5; i++) menu(g, 9, -0.5 + i * 0.25, 2.04, -1.17, 0.32);
+      for (let i = 0; i < 5; i++) menu(g, 9, -0.5 + i * 0.25, 2.04, -1.152, 0.32);
       B(g, 0.9, 0.04, 0.3, '#b0302a', -W / 2 + 0.6, 0.38, 0.0); // red bench
       for (const s of [-1, 1]) B(g, 0.04, 0.37, 0.26, '#3a1c14', -W / 2 + 0.6 + s * 0.38, 0.185, 0.0);
       C(g, 0.03, 0.026, 0.06, '#5a7a68', -W / 2 + 0.55, 0.43, 0.0, SHINY);
@@ -604,7 +606,7 @@ export function buildStalls(root) {
       for (const s of [-1, 1]) { C(g, 0.05, 0.045, 0.12, '#6a3418', s * 0.88, 0.89, -0.22, SHINY); for (let k = 0; k < 6; k++) B(g, 0.007, 0.16, 0.007, '#d8b880', s * 0.88 + between(-0.02, 0.02), 1.0, -0.22 + between(-0.02, 0.02)); }
       along(W, 0.12, (x) => { const c = pick(['#2a4a2a', '#5a2a10', '#d8e0e8', '#7a1c1c']); C(g, 0.038, 0.038, 0.19, c, x, 1.41, -1.07, SHINY); C(g, 0.014, 0.022, 0.08, c, x, 1.545, -1.07, SHINY); B(g, 0.05, 0.08, 0.004, '#f4ead0', x, 1.41, -1.03); });
       along(W, 0.13, (x) => C(g, 0.045, 0.035, 0.1, pick(['#efe6d0', '#3a5a6a']), x, 1.765, -1.07, SHINY));
-      for (let i = 0; i < 9; i++) menu(g, 3 + (i % 3), -0.92 + i * 0.23, 2.03, -1.17, 0.34);
+      for (let i = 0; i < 9; i++) menu(g, 3 + (i % 3), -0.92 + i * 0.23, 2.03, -1.152, 0.34);
       for (const x of [-0.95, 0.95]) {
         C(g, 0.17, 0.19, 0.5, '#e8b02c', x, 0.25, -0.05, M, 8);
         B(g, 0.36, 0.035, 0.3, '#8a5c34', x, 0.52, -0.05);
@@ -636,7 +638,7 @@ export function buildStalls(root) {
       for (let i = 0; i < 28; i++) B(g, 0.1, 0.13, 0.05, pick(['#4a6a30', '#d8c890', '#8a2a22']), -0.85 + (i % 7) * 0.12, 0.08 + Math.floor(i / 7) * 0.135, -0.05);
       chalkboard(g, 0.55, 0.06, 6);
       pot(g, W / 2 - 0.18, 0, 0.02, 0.1);
-      poster(g, 6, -0.75, 2.06, -1.17, 0.24); for (let i = 0; i < 4; i++) menu(g, 8, 0.1 + i * 0.24, 2.05, -1.17, 0.3);
+      poster(g, 6, -0.75, 2.06, -1.152, 0.24); for (let i = 0; i < 4; i++) menu(g, 8, 0.1 + i * 0.24, 2.05, -1.152, 0.3);
     },
     capsule(g, W) {
       const machine = (x, y, z, c) => {
@@ -734,41 +736,44 @@ export function buildStalls(root) {
       C(g, 0.12, 0.1, 0.34, '#b08850', W / 2 - 0.16, 0.17, 0.02);
       for (let k = 0; k < 6; k++) { const b = C(g, 0.028, 0.028, 0.5, pick(crust), W / 2 - 0.16 + between(-0.06, 0.06), 0.46, 0.02 + between(-0.04, 0.04)); b.rotation.z = between(-0.18, 0.18); }
       chalkboard(g, -W / 2 + 0.2, 0.06, 9);
-      poster(g, 11, 0.8, 2.08, -1.17, 0.24);
+      poster(g, 11, 0.8, 2.08, -1.152, 0.24);
     },
   };
 
   /* ---------------- what spills out onto the pavement (local z up to 0.75) ---------------- */
-  function bench(p, x, z, cloth = '#b0302a') {
-    B(p, 0.8, 0.04, 0.26, cloth, x, 0.4, z);
-    for (const s of [-1, 1]) B(p, 0.04, 0.39, 0.22, '#3a1c14', x + s * 0.34, 0.195, z);
+  function bench(p, x, z, cloth = '#b0302a', w = 0.8) {
+    B(p, w, 0.04, 0.26, cloth, x, 0.4, z);
+    for (const s of [-1, 1]) B(p, 0.04, 0.39, 0.22, '#3a1c14', x + s * (w / 2 - 0.06), 0.195, z);
   }
   function stack(p, x, z, fill) { // two produce boxes, the upper one full
     B(p, 0.4, 0.24, 0.3, '#a87444', x, 0.12, z);
     for (const y of [0.07, 0.17]) B(p, 0.41, 0.012, 0.31, '#6a4428', x, y, z);
     crate(p, x, 0.27, z, 0.4, 0.28, fill, 0.042, 0.2);
   }
-  function board(p, x, z, i) { // tall free-standing sign with a weighted foot
+  function board(p, x, z, i) { // tall free-standing sign with a weighted foot, printed both sides
     B(p, 0.3, 0.05, 0.2, '#2a2420', x, 0.025, z);
     B(p, 0.025, 0.2, 0.025, '#5a5450', x, 0.14, z);
     B(p, 0.24, 0.66, 0.035, '#2a1a10', x, 0.56, z);
     vert(p, i, 0.2, 0.62, x, 0.56, z + 0.019);
+    vert(p, i, 0.2, 0.62, x, 0.56, z - 0.019).rotation.y = Math.PI;
   }
+  // Low things at the two ends only, so the counter and goods read. The few tall signs stand on a dividing
+  // post: e + 0.3 is the line between two shops.
   const SPILL = {
-    ramen(p, e) { board(p, -e, 0.55, 0); for (let k = 0; k < 3; k++) { C(p, 0.14, 0.14, 0.2, '#8a5c34', e, 0.1 + k * 0.21, 0.4, M, 10); O(p, 0.142, 0.008, '#3a2a1c', e, 0.1 + k * 0.21, 0.4).rotation.x = Math.PI / 2; } },
-    florist(p, e) { for (let k = 0; k < 9; k++) bouquet(p, -e + k * e / 4, 0, k % 2 ? 0.34 : 0.48, FLOWERS[(k * 3 + 1) % 8], k % 2 ? 0.95 : 0.72); for (const s of [-1, 1]) pot(p, s * e, 0, 0.62, 0.1); },
-    books(p, e) { for (const x of [-0.6, 0.6]) { bench(p, x, 0.36, '#5a3820'); books(p, x - 0.36, x + 0.36, 0.42, 0.36, 0.2); for (let k = 0; k < 6; k++) B(p, 0.22, 0.05, 0.16, pick(BOOK), x + between(-0.2, 0.2), 0.03 + k * 0.052, 0.36); card(p, x, 0.38, 0.51, 0.18, 0.11); } chalkboard(p, e, 0.6, 5); },
-    veg(p, e) { stack(p, -e, 0.34, ['#e8382a', '#f05038']); stack(p, -e + 0.45, 0.4, ['#f79420', '#f8a830']); stack(p, e, 0.34, ['#5aa838', '#6cb844']); stack(p, e - 0.45, 0.4, ['#f7d63c', '#f2c82a']); },
-    records(p, e) { for (const x of [-e + 0.1, -e + 0.55]) { B(p, 0.4, 0.3, 0.36, '#8a5c34', x, 0.15, 0.38); for (let k = 0; k < 11; k++) B(p, 0.34, 0.32, 0.008, pick([...POP, ...BOOK]), x, 0.3, 0.24 + k * 0.028).rotation.x = -0.18; card(p, x, 0.2, 0.565, 0.18, 0.11); } board(p, e, 0.55, 4); },
-    camera(p, e) { board(p, e, 0.5, 5); chalkboard(p, -e + 0.35, 0.5, 5); },
-    pottery(p, e) { bench(p, -e + 0.3, 0.4, '#2a3a5a'); for (let k = 0; k < 5; k++) C(p, 0.065, 0.04, 0.06, pick(['#e8e0cc', '#3a5a6a', '#8a5a3a', '#6a8a9a']), -e + 0.02 + k * 0.14, 0.45, 0.4, SHINY, 10); card(p, -e + 0.3, 0.36, 0.54, 0.16, 0.1); C(p, 0.13, 0.17, 0.42, '#5a3a2a', e, 0.21, 0.42, SHINY, 12); pot(p, e - 0.34, 0, 0.52, 0.09); },
-    wagashi(p, e) { bench(p, -e + 0.35, 0.45); for (let k = 0; k < 2; k++) { C(p, 0.03, 0.026, 0.06, '#5a7a68', -e + 0.2 + k * 0.25, 0.45, 0.45, SHINY); C(p, 0.055, 0.055, 0.008, '#3a1c14', -e + 0.34, 0.425, 0.45); } board(p, e, 0.55, 7); for (let k = 0; k < 3; k++) S(p, 0.025, ['#f8b8c4', '#f8f0dc', '#a8c870'][k], -e + 0.3 + k * 0.045, 0.45, 0.45); },
-    yakitori(p, e) { for (const x of [-0.7, 0, 0.7]) stool(p, x, 0.42, '#8a2a1c'); board(p, e + 0.02, 0.62, 8); },
-    tea(p, e) { bench(p, e - 0.3, 0.42); C(p, 0.014, 0.014, 1.3, '#5a3820', e - 0.2, 0.65, 0.45); C(p, 0.02, 0.27, 0.16, '#b8302a', e - 0.2, 1.36, 0.45, M, 12); board(p, -e, 0.5, 9); },
-    capsule(p, e) { for (const s of [-1, 1]) for (let k = 0; k < 2; k++) { const x = s * (e - k * 0.34), c = POP[(k * 3 + s + 2) % 8]; B(p, 0.3, 0.36, 0.28, c, x, 0.18, 0.3, SHINY); B(p, 0.3, 0.36, 0.28, POP[(k + s + 5) % 8], x, 0.55, 0.3, SHINY); for (const y of [0.19, 0.56]) { B(p, 0.25, 0.19, 0.008, '#f8f4ec', x, y + 0.06, 0.443); for (let j = 0; j < 8; j++) S(p, 0.028, pick(POP), x - 0.08 + (j % 4) * 0.053, y + 0.01 + Math.floor(j / 4) * 0.05, 0.45, SHINY); card(p, x + 0.06, y - 0.1, 0.446, 0.09, 0.05); C(p, 0.035, 0.035, 0.03, '#d8dce0', x - 0.06, y - 0.1, 0.45, SHINY).rotation.x = Math.PI / 2; } } },
-    umbrella(p, e) { C(p, 0.15, 0.12, 0.42, '#8a5a3a', -e, 0.21, 0.42, SHINY, 12); for (let k = 0; k < 7; k++) { const u = group(p, -e + between(-0.08, 0.08), 0.1, 0.42 + between(-0.07, 0.07)); u.rotation.set(between(-0.1, 0.1), 0, between(-0.14, 0.14)); C(u, 0.035, 0.006, 0.55, pick(POP), 0, 0.42, 0, SHINY, 7); C(u, 0.007, 0.007, 0.22, '#c8c4bc', 0, 0.78, 0, SHINY, 5); O(u, 0.028, 0.008, '#6a4428', 0.028, 0.9, 0); } chalkboard(p, e, 0.55, 10); },
-    kissa(p, e) { board(p, -e, 0.55, 12); for (const x of [0.35, e]) pot(p, x, 0, 0.3, 0.11); C(p, 0.2, 0.2, 0.025, '#5a2c18', -0.35, 0.62, 0.38, SHINY, 14); C(p, 0.022, 0.022, 0.6, '#2a2420', -0.35, 0.31, 0.38); C(p, 0.13, 0.15, 0.025, '#2a2420', -0.35, 0.013, 0.38); C(p, 0.035, 0.026, 0.05, '#f4f0e4', -0.4, 0.66, 0.38, SHINY); stool(p, -0.72, 0.4, '#5a7a4a'); },
-    bakery(p, e) { bench(p, -e + 0.35, 0.42, '#e8d8b0'); for (let k = 0; k < 4; k++) { C(p, 0.09, 0.07, 0.07, '#b08850', -e + 0.08 + k * 0.18, 0.455, 0.42); for (let j = 0; j < 3; j++) S(p, 0.04, pick(['#c8842c', '#b06a20', '#e0ae60']), -e + 0.04 + k * 0.18 + j * 0.035, 0.5, 0.42 + between(-0.02, 0.02), SHINY); } board(p, e, 0.55, 13); },
+    ramen(p, e) { board(p, e + 0.3, 0.22, 0); for (let k = 0; k < 2; k++) { C(p, 0.13, 0.13, 0.18, '#8a5c34', -e, 0.09 + k * 0.19, 0.34, M, 10); O(p, 0.132, 0.008, '#3a2a1c', -e, 0.09 + k * 0.19, 0.34).rotation.x = Math.PI / 2; } },
+    florist(p, e) { for (const s of [-1, 1]) for (let k = 0; k < 2; k++) bouquet(p, s * (e + 0.04 - k * 0.19), 0, 0.32 + k * 0.08, FLOWERS[(k * 3 + s + 2) % 8], 0.7); },
+    books(p, e) { const x = -e + 0.14; bench(p, x, 0.34, '#5a3820', 0.46); books(p, x - 0.2, x + 0.2, 0.42, 0.34, 0.18); card(p, x, 0.36, 0.48, 0.16, 0.1); for (let k = 0; k < 5; k++) B(p, 0.22, 0.05, 0.16, pick(BOOK), e + between(-0.03, 0.03), 0.025 + k * 0.052, 0.34); },
+    veg(p, e) { stack(p, -e + 0.17, 0.32, ['#e8382a', '#f05038']); stack(p, e - 0.17, 0.32, ['#5aa838', '#6cb844']); },
+    records(p, e) { B(p, 0.4, 0.3, 0.36, '#8a5c34', -e, 0.15, 0.36); for (let k = 0; k < 11; k++) B(p, 0.34, 0.32, 0.008, pick([...POP, ...BOOK]), -e, 0.3, 0.22 + k * 0.028).rotation.x = -0.18; card(p, -e, 0.2, 0.545, 0.18, 0.11); },
+    camera(p, e) { pot(p, e, 0, 0.34, 0.09); },
+    pottery(p, e) { C(p, 0.11, 0.14, 0.34, '#5a3a2a', -e, 0.17, 0.36, SHINY, 12); pot(p, e, 0, 0.36, 0.08); },
+    wagashi(p, e) { pot(p, e, 0, 0.34, 0.09); },
+    yakitori(p, e) { stool(p, -e + 0.2, 0.36, '#8a2a1c'); board(p, -e - 0.3, 0.22, 8); },
+    tea(p, e) { bench(p, e - 0.1, 0.34, '#b0302a', 0.46); for (const x of [-0.08, 0.08]) C(p, 0.03, 0.026, 0.06, '#5a7a68', e - 0.1 + x, 0.45, 0.34, SHINY); },
+    capsule(p, e) { for (const s of [-1, 1]) { const x = s * (e - 0.14); B(p, 0.28, 0.36, 0.26, POP[(s + 3) % 8], x, 0.18, 0.3, SHINY); B(p, 0.23, 0.19, 0.008, '#f8f4ec', x, 0.25, 0.434); for (let j = 0; j < 8; j++) S(p, 0.026, pick(POP), x - 0.072 + (j % 4) * 0.048, 0.2 + Math.floor(j / 4) * 0.05, 0.442, SHINY); card(p, x + 0.055, 0.09, 0.437, 0.09, 0.05); C(p, 0.032, 0.032, 0.03, '#d8dce0', x - 0.055, 0.09, 0.44, SHINY).rotation.x = Math.PI / 2; } },
+    umbrella(p, e) { pot(p, e, 0, 0.34, 0.09); },
+    kissa(p, e) { board(p, -e - 0.17, 0.24, 12); const x = -e + 0.2; C(p, 0.17, 0.17, 0.025, '#5a2c18', x, 0.62, 0.38, SHINY, 14); C(p, 0.022, 0.022, 0.6, '#2a2420', x, 0.31, 0.38); C(p, 0.12, 0.14, 0.025, '#2a2420', x, 0.013, 0.38); C(p, 0.035, 0.026, 0.05, '#f4f0e4', x - 0.05, 0.66, 0.38, SHINY); },
+    bakery(p, e) { bench(p, -e + 0.08, 0.34, '#e8d8b0', 0.4); for (let k = 0; k < 2; k++) { const x = -e + k * 0.18; C(p, 0.085, 0.066, 0.07, '#b08850', x, 0.455, 0.34); for (let j = 0; j < 3; j++) S(p, 0.038, pick(['#c8842c', '#b06a20', '#e0ae60']), x - 0.035 + j * 0.035, 0.5, 0.34 + between(-0.02, 0.02), SHINY); } },
   };
 
   /* ---------------- the shell every shop shares ---------------- */
@@ -803,6 +808,66 @@ export function buildStalls(root) {
     B(p, w + 0.08, 0.022, 0.022, '#3a2414', 0, top + 0.01, z);
   }
 
+  const paperLit = mat(0xf6dcae, { emissive: 0xd89a58, emissiveIntensity: 0.5, roughness: 0.95 });
+  /** Joinery on a stall's back wall, so no shop shows a bare board between its goods. All of it sits within 4 cm of the wall. */
+  function backWall(g, W, i) {
+    const w = W - 0.16, z = -1.186, style = i % 4;
+    const wood = '#4e3422', trim = '#8a6844';
+    for (let k = 0, n = Math.round(w / 0.13); k < n; k++) B(g, w / n - 0.018, 0.82, 0.016, k % 2 ? '#6e4c32' : '#62422c', (k - (n - 1) / 2) * (w / n), 0.45, z - 0.004);
+    B(g, w, 0.05, 0.04, trim, 0, 0.885, z + 0.006);
+    B(g, w, 0.07, 0.035, wood, 0, 2.06, z + 0.004);
+    for (const s of [-1, 0, 1]) B(g, 0.05, 1.14, 0.025, wood, s * (w / 2 - 0.025), 1.47, z);
+    // a lit lattice window on one side or both, the other side shelved or curtained off
+    const half = w / 2 - 0.06, bay = half / 2 + 0.02;
+    const lattice = (cx) => {
+      const lw = half - 0.16, lh = 0.74, y = 1.48;
+      plane(g, lw, lh, paperLit, cx, y, -1.192);
+      for (let k = 0; k <= 6; k++) B(g, 0.016, lh, 0.018, wood, cx - lw / 2 + (k * lw) / 6, y, z);
+      for (let k = 0; k <= 3; k++) B(g, lw, 0.016, 0.022, wood, cx, y - lh / 2 + (k * lh) / 3, z);
+      B(g, lw + 0.08, 0.04, 0.045, trim, cx, y - lh / 2 - 0.025, z + 0.008);
+    };
+    const shelves = (cx) => {
+      const sw = half - 0.14, goods = ['#c8503a', '#e8d8b0', '#4a7a62', '#d0a040', '#5a6a8a'];
+      for (let row = 0; row < 3; row++) {
+        const y = 1.1 + row * 0.31;
+        B(g, sw, 0.022, 0.042, trim, cx, y, z + 0.008);
+        for (let k = 0; k < 6; k++) {
+          const h = 0.09 + ((i + row * 3 + k * 5) % 4) * 0.028;
+          B(g, sw / 6 - 0.035, h, 0.028, goods[(i + row + k * 2) % goods.length], cx - sw / 2 + ((k + 0.5) * sw) / 6, y + 0.011 + h / 2, z + 0.008);
+        }
+      }
+    };
+    const curtain = (cx) => {
+      const dw = half - 0.2;
+      B(g, dw, 1.08, 0.008, '#1e140e', cx, 1.46, z - 0.008);
+      for (let k = 0; k < 3; k++) B(g, dw / 3 - 0.014, 0.5, 0.012, ['#2e4a6a', '#7a2e24', '#2f5a48', '#8a6a30'][i % 4], cx + (k - 1) * (dw / 3), 1.73, z + 0.006);
+      B(g, dw + 0.06, 0.03, 0.03, wood, cx, 2.0, z + 0.008);
+    };
+    const tags = (cx) => {
+      for (let k = 0; k < 5; k++) {
+        const x = cx + (k - 2) * (half / 5.6);
+        B(g, half / 8, 0.42, 0.012, '#e8d4a4', x, 1.74, z);
+        for (let j = 0; j < 4; j++) B(g, half / 18, 0.042, 0.006, '#3a2a20', x, 1.88 - j * 0.085, z + 0.008);
+      }
+      B(g, half - 0.1, 0.026, 0.042, trim, cx, 1.22, z + 0.008);
+      for (let k = 0; k < 4; k++) B(g, 0.1, 0.12, 0.03, '#b8b0a0', cx + (k - 1.5) * 0.19, 1.29, z + 0.008);
+    };
+    const sides = [[lattice, shelves], [shelves, curtain], [tags, lattice], [curtain, tags]][style];
+    sides[0](-bay); sides[1](bay);
+  }
+
+  /** Planking, rails and a few prints on the inner face of each side wall, 2 cm deep at most. */
+  function sideWalls(g, W, i) {
+    for (const s of [-1, 1]) {
+      const face = s * (W / 2 - 0.061), at = (d) => face - s * d, turn = -s * Math.PI / 2;
+      for (let k = 0; k < 8; k++) B(g, 0.014, 0.82, 0.12, k % 2 ? '#8a6444' : '#7a563a', at(0.007), 0.45, -1.105 + k * 0.137);
+      B(g, 0.02, 0.045, 1.1, '#a8845a', at(0.01), 0.885, -0.62);
+      B(g, 0.02, 0.05, 1.1, '#6a4a30', at(0.01), 2.06, -0.62);
+      poster(g, i * 2 + s + 3, at(0.004), 1.5, -0.36, 0.3).rotation.y = turn;
+      for (let k = 0; k < 3; k++) menu(g, i + k * 2 + s + 2, at(0.004), 1.56, -0.68 - k * 0.12, 0.46).rotation.y = turn;
+    }
+  }
+
   function shell(x, W, i) {
     const g = group(root, x, 0, FRONT);
     const side = ['#7a5436', '#5a3c28', '#8a6a48', '#4a3a30'][i % 4];
@@ -811,6 +876,8 @@ export function buildStalls(root) {
       box(g, 0.085, 2.34, 0.085, darkWood, s * (W / 2 - 0.043), 1.17, -0.02);
     }
     plane(g, W - 0.08, 2.34, plaster, 0, 1.17, -1.2);
+    backWall(g, W, i);
+    sideWalls(g, W, i);
     const ceil = plane(g, W - 0.08, 1.2, darkWood, 0, 2.32, -0.6); ceil.rotation.x = Math.PI / 2;
     B(g, W - 0.04, 0.05, 1.28, '#5a5048', 0, 0.015, -0.6);
     // light fittings and the warm patches they throw
@@ -935,7 +1002,7 @@ export function buildStalls(root) {
     const p = C(back, 0.022, 0.022, E * 2 - 0.1, c, 0, y, 0.035, SHINY, 8); p.rotation.z = Math.PI / 2;
     for (let x = -2.1; x <= 2.2; x += 0.7) B(back, 0.035, 0.07, 0.05, '#3a3a38', x, y, 0.025);
   }
-  // the lane's name board above the Kitbag machine
+  // the lane's name board above the Gakon machine
   const laneTex = tex(512, 128, (g) => {
     g.fillStyle = '#1f3a34'; g.fillRect(0, 0, 512, 128);
     g.strokeStyle = '#e8d8a8'; g.lineWidth = 4; g.strokeRect(9, 9, 494, 110);

@@ -191,8 +191,8 @@ const STANDING = {
 // [kind, x, z, turn]
 const FLOOR = [
   // against the shopfronts
-  ['bucket', 3.2, -0.38, 0], ['cardboard', -3.45, -0.38, 0], ['meter', -5.8, -0.38, 0], ['meter', 6.65, -0.38, 0],
-  ['meter', 8.65, -0.38, 0], ['crates', -9.65, -0.38, 0], ['broom', -9.1, -0.45, 0], ['gas', 14.4, -0.42, 0],
+  ['bucket', 3.2, -0.38, 0], ['cardboard', -3.45, -0.38, 0], 
+  // (meters, crates, broom and gas bottles used to stand here, in front of the counters)
   // along the railing, facing back into the lane
   ['hose', 5.2, 3.14, PI], ['bucket', -4.7, 3.05, PI], ['broom', -11.8, 3.14, PI],
   ['crates', -13.5, 3.05, PI], ['cardboard', 12.6, 3.1, PI],

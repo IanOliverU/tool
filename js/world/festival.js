@@ -195,10 +195,10 @@ function merge(list) {
 /* ================= strings of lanterns ================= */
 
 // Rows along the lane: [z, height of the cord, from x, to x]. The gaps skip what already hangs there.
-const BOARDS = [-15.71, -15.48, -10.68, -9.85, -6.12, -3.48, 3.72, 6.12, 8.52, 10.3, 10.92, 13.32]; // signs, boards, clock, baskets
+const BOARDS = [-15.71, -15.48, -9.85, -6.12, 3.72, 8.52, 10.3]; // signs, boards, clock, baskets
 const ROWS = [
-  { z: 2.27, y: 2.7, from: -19.4, to: 19.4 },
-  { z: 0.34, y: 2.72, from: 2.5, to: 19.4 },
+  { z: 2.27, y: 2.7, from: -19.4, to: 16.4 }, // clear of the station name
+  { z: 0.34, y: 2.72, from: 2.5, to: 16.4 },
   { z: 0.34, y: 2.72, from: -19.4, to: -5.4 }, // stops short of the sweet shop's curtain lettering
 ];
 
@@ -256,10 +256,12 @@ function makeYatai(root, lanterns) {
     return m;
   };
 
-  // one each side, between the planters and the walkway; the front (local +z) faces the lane
-  for (const [x, kind] of [[-2.85, 'ice'], [3.05, 'fish']]) {
+  // one each side, small and shallow between the camera's line (z = 2.7) and the planters, so from the lane view
+  // they never stand in front of the shops, and stay below eye height; the front (local +z) faces the lane
+  const Z = 2.87, S = 0.65, DEEP = 0.5;
+  for (const [x, kind] of [[-2.65, 'ice'], [2.65, 'fish']]) {
     const g = new T.Group();
-    g.position.set(x, 0, 2.6); g.rotation.y = Math.PI;
+    g.position.set(x, 0, Z); g.rotation.y = Math.PI; g.scale.set(S, S, DEEP);
     root.add(g);
     const ice = kind === 'ice';
     const cloth = awning(ice ? '#2a6cc0' : '#c02c1c', '#f4ecd8');
@@ -343,7 +345,7 @@ function makeYatai(root, lanterns) {
     }
     const pool = lightPool(g, 2.0, 1.1, ice ? 0xffc890 : 0xff9450, 0.3);
     pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.02, 0.45);
-    for (const s of [-1, 1]) lanterns.hang(x + s * 0.6, 1.93, 2.6 - (D / 2 + 0.09), 0.8, s < 0 === ice);
+    for (const s of [-1, 1]) lanterns.hang(x + s * 0.6 * S, 1.93 * S, Z - 0.11, 0.5, s < 0 === ice);
   }
 }
 
@@ -360,9 +362,10 @@ function noboriMap(bg, fg, band, text) {
 }
 
 // x of each banner on the open side (the cloth hangs across the walkway's edge, read from along the lane)
-const NOBORI = [[-15.3, 0], [-11.9, 2], [-7.95, 1], [-4.45, 3], [4.55, 1], [8.45, 3], [11.75, 2], [15.75, 0]];
+const NOBORI = [[-15.3, 0], [-11.9, 2], [-7.6, 1], [-4.45, 3], [4.55, 1], [8.45, 3], [11.75, 2], [15.75, 0]];
 
 function makeNobori(root, still, clock) {
+  const Z = 2.95; // beyond the camera's line, so they do not cut across the view down the lane
   const styles = [['#c8261a', '#fff2d8', '#f4c440', '夏祭り'], ['#f4ecd8', '#1c4ca0', '#1c4ca0', '花火大会'], ['#1c3c80', '#fff4d8', '#e8503a', 'かき氷'], ['#f0b424', '#5a1408', '#c8261a', '盆踊り']];
   const cloth = new T.PlaneGeometry(0.3, 1.25, 4, 16);
   const mats = styles.map(([bg, fg, band, text]) => {
@@ -378,14 +381,14 @@ function makeNobori(root, still, clock) {
     const turn = x < 0 ? Math.PI / 2 : -Math.PI / 2; // the front faces the machine's end of the lane
     const post = x < 0 ? 0.16 : -0.16; // the pole stands on the walkway side, clear of what lines the railing
     const frame = new T.Group();
-    frame.position.set(x, 0, 2.72); frame.rotation.y = turn;
+    frame.position.set(x, 0, Z); frame.rotation.y = turn;
     still.add(frame);
     add(frame, pole, metal, post, 1.07, 0);
     add(frame, foot, stone, post, 0.04, 0);
     add(frame, arm, metal, 0, 2.11, 0).rotation.z = Math.PI / 2;
     // two faces back to back, so the lettering reads from both sides
     for (const [face, dz] of [[0, 0.002], [Math.PI, -0.002]]) {
-      const m = add(root, cloth, mats[i], x + Math.sin(turn) * dz, 1.475, 2.72 + Math.cos(turn) * dz);
+      const m = add(root, cloth, mats[i], x + Math.sin(turn) * dz, 1.475, Z + Math.cos(turn) * dz);
       m.rotation.y = turn + face;
     }
   }

@@ -1,6 +1,9 @@
 // Everything that is not the lane itself: golden-hour sky, the layered city below and around the lane,
 // trees, utility poles and wires, the railway and road underneath, birds, petals and dust.
 import { T, LAYOUT, JP, random, tex, fit, mat, glow, mesh, box, plane, cyl, ball, group } from './kit.js';
+import { SHRINE_TREES } from './shrine-end.js';
+import { LOWER, createTrains, underViaduct } from './viaduct.js';
+import { catenaryPortal, railingRun, billboardFrame } from './trackside-kit.js';
 
 const GROUND = -5;
 const HAZE = '#d9a896';
@@ -511,8 +514,7 @@ function billboard(p, K, i, x, y, z, w, turn, lit) {
   const h = w / 2;
   box(g, w + 0.16, h + 0.16, 0.12, K.dark, 0, h / 2 + 0.55, 0);
   cell(g, w, h, lit ? K.ads.lit : K.ads.paper, 2, 4, i % 8, 0, h / 2 + 0.55, 0.065);
-  for (const s of [-0.35, 0.35]) { box(g, 0.1, 0.6, 0.1, K.metal, s * w, 0.3, -0.04); }
-  for (let k = -1; k <= 1; k += 2) { box(g, 0.04, 0.04, 0.4, K.metal, k * w * 0.3, h + 0.7, 0.2); box(g, 0.22, 0.07, 0.09, K.lamp, k * w * 0.3, h + 0.7, 0.42); }
+  billboardFrame(p, { x, y, z, width: w, height: h, turn });
 }
 function vSign(p, K, i, x, y, z, turn) {
   const g = group(p, x, y, z, turn);
@@ -781,6 +783,9 @@ function wireRun(p, K, a, b, rnd, sag, radius = 0.008) {
 
 /* ================= railway and road below ================= */
 
+// the line stands on a low viaduct (viaduct.js builds that and its platform), high enough to show over the railing
+const BED = LOWER.y;
+
 function railway(root, p, K, rnd) {
   const gravel = tex(256, 256, (g) => {
     g.fillStyle = '#6f625a'; g.fillRect(0, 0, 256, 256);
@@ -789,20 +794,22 @@ function railway(root, p, K, rnd) {
       g.beginPath(); g.ellipse(rnd() * 256, rnd() * 256, 1.5 + rnd() * 4, 1 + rnd() * 3, rnd() * 3, 0, 7); g.fill();
     }
   }, { repeat: [1, 1] });
-  floorQuad(p, 190, 5.6, mat(0xffffff, { map: gravel, roughness: 1 }), 0, GROUND + 0.04, 10.3, 3, 3);
+  floorQuad(p, 140 + LOWER.end, 2.75, mat(0xffffff, { map: gravel, roughness: 1 }), (LOWER.end - 140) / 2, BED + 0.04, 8.9, 3, 3);
 
-  const tracks = [8.95, 11.65];
-  const sleepers = new T.InstancedMesh(new T.BoxGeometry(0.2, 0.08, 1.9), mat('#4e3d34', { roughness: 0.9 }), 2 * 200);
+  const tracks = [LOWER.z]; // one through line; the platform takes the other side
+  const hung = [LOWER.z, 12.9]; // the contact wire, and a feeder along the far posts
+  const count = Math.floor((LOWER.end + 137.8) / 0.6);
+  const sleepers = new T.InstancedMesh(new T.BoxGeometry(0.2, 0.08, 1.9), mat('#4e3d34', { roughness: 0.9 }), count);
   const d = new T.Object3D();
   let n = 0;
   for (const z of tracks) {
-    for (let i = 0; i < 200; i++) {
-      d.position.set(-60 + i * 0.6, GROUND + 0.09, z); d.updateMatrix();
+    for (let i = 0; i < count; i++) {
+      d.position.set(-138 + i * 0.6, BED + 0.09, z); d.updateMatrix();
       sleepers.setMatrixAt(n++, d.matrix);
     }
     for (const s of [-0.53, 0.53]) {
-      box(p, 190, 0.11, 0.07, mat('#7d6458', { roughness: 0.3, metalness: 0.85 }), 0, GROUND + 0.18, z + s);
-      box(p, 190, 0.015, 0.075, mat('#e3d3c0', { roughness: 0.18, metalness: 0.95 }), 0, GROUND + 0.242, z + s);
+      box(p, 140 + LOWER.end, 0.11, 0.07, mat('#7d6458', { roughness: 0.3, metalness: 0.85 }), (LOWER.end - 140) / 2, BED + 0.18, z + s);
+      box(p, 140 + LOWER.end, 0.015, 0.075, mat('#e3d3c0', { roughness: 0.18, metalness: 0.95 }), (LOWER.end - 140) / 2, BED + 0.242, z + s);
     }
   }
   sleepers.instanceMatrix.needsUpdate = true;
@@ -810,76 +817,43 @@ function railway(root, p, K, rnd) {
   sleepers.userData.dynamic = true;
   root.add(sleepers);
 
-  // catenary portals
+  // buffers where the low line now ends, short of the line that crosses above it
+  for (const k of [-0.53, 0.53]) {
+    box(p, 0.14, 0.7, 0.14, K.red, LOWER.end - 0.1, BED + 0.55, LOWER.z + k);
+    limb(p, K.red, [LOWER.end - 0.9, BED + 0.24, LOWER.z + k], [LOWER.end - 0.1, BED + 0.8, LOWER.z + k], 0.05, 0.05);
+  }
+  box(p, 0.14, 0.22, 1.5, K.white, LOWER.end - 0.1, BED + 0.85, LOWER.z);
+
+  // catenary portals, their contact wire low enough to meet the pantograph
+  const H = 4.45;
+  const at = [];
+  for (let x = -63; x <= 63; x += 14) at.push(x);
+  const stand = (x) => (x === 7 ? 8.8 : x); // clear of the billboard's lettering behind
+  catenaryPortal(p, { x: at.map(stand), baseY: BED, zA: 7.6, zB: 13, height: H, wires: hung });
   let prev = null;
-  for (let x = -63; x <= 63; x += 14) {
-    for (const z of [7.6, 13]) {
-      box(p, 0.14, 6.4, 0.14, K.metal, x, GROUND + 3.2, z);
-      box(p, 0.4, 0.3, 0.4, K.concrete, x, GROUND + 0.15, z);
+  for (const a of at) {
+    const x = stand(a);
+    const pts = hung.map((z) => [x, BED + H - 1.2, z]);
+    const up = hung.map((z) => [x, BED + H - 0.72, z]);
+    // no wire is strung across the view to Fuji, nor through the line that crosses beyond the buffers
+    if (prev && Math.abs(a - 7) > 20) {
+      const w = a > LOWER.end && prev.a <= LOWER.end + 1 ? new T.Group() : p; // built aside: the dice fall as before
+      wireRun(w, K, prev.up, up, rnd, 0.3, 0.008);
+      for (let i = 0; i < 2; i++) cable(w, prev.pts[i], pts[i], 0.01, 0.009, K.wire);
     }
-    for (const y of [6.4, 5.9]) box(p, 0.08, 0.08, 5.5, K.metal, x, GROUND + y, 10.3);
-    for (let z = 7.8; z < 12.7; z += 0.9) limb(p, K.metal, [x, GROUND + 5.9, z], [x, GROUND + 6.4, z + 0.45], 0.02, 0.02);
-    for (const z of tracks) { cyl(p, 0.04, 0.16, K.ceramic, x, GROUND + 5.76, z, 8); cyl(p, 0.015, 0.9, K.metal, x, GROUND + 5.4, z, 5); }
-    const pts = tracks.map((z) => [x, GROUND + 4.95, z]);
-    const up = tracks.map((z) => [x, GROUND + 5.68, z]);
-    if (prev) {
-      wireRun(p, K, prev.up, up, rnd, 0.3, 0.008);
-      for (let i = 0; i < 2; i++) cable(p, prev.pts[i], pts[i], 0.01, 0.009, K.wire);
-    }
-    prev = { pts, up };
+    prev = { pts, up, a };
   }
   // signals, relay cabinets and fences
-  for (const [x, z] of [[-17, 7.55], [23, 13.05], [46, 7.55]]) {
-    cyl(p, 0.07, 3.6, K.metal, x, GROUND + 1.8, z, 8);
-    box(p, 0.28, 0.75, 0.22, K.dark, x, GROUND + 3.6, z);
-    ball(p, 0.07, glow('#5cffb0', 4), x - 0.14, GROUND + 3.8, z, 8);
-    ball(p, 0.07, mat('#3a1c18'), x - 0.14, GROUND + 3.5, z, 8);
-    box(p, 0.7, 0.9, 0.45, K.cream, x + 1.3, GROUND + 0.45, z);
+  for (const [x, z] of [[-33, 12.7], [33, 7.8], [46, 12.7]]) { // past the platform's ends, across the track
+    cyl(p, 0.07, 3.0, K.metal, x, BED + 1.5, z, 8);
+    box(p, 0.28, 0.75, 0.22, K.dark, x, BED + 3.0, z);
+    ball(p, 0.07, glow('#5cffb0', 4), x - 0.14, BED + 3.2, z, 8);
+    ball(p, 0.07, mat('#3a1c18'), x - 0.14, BED + 2.9, z, 8);
+    box(p, 0.7, 0.9, 0.45, K.cream, x + 1.3, BED + 0.45, z);
   }
-  for (const z of [7.25, 13.4]) {
-    for (let x = -60; x <= 60; x += 1.8) box(p, 0.06, 1.1, 0.06, K.concrete, x, GROUND + 0.55, z);
-    for (const y of [0.55, 0.95]) box(p, 120, 0.05, 0.04, K.concrete, 0, GROUND + y, z);
-  }
-}
-
-function makeTrain(K) {
-  const g = new T.Group();
-  const sideTex = tex(1024, 192, (c) => {
-    c.fillStyle = '#e3ddd0'; c.fillRect(0, 0, 1024, 192);
-    c.fillStyle = '#e07a3c'; c.fillRect(0, 126, 1024, 22);
-    c.fillStyle = '#2f6e72'; c.fillRect(0, 150, 1024, 9);
-    for (let x = 16; x < 1024; x += 128) {
-      if ((x / 128 | 0) % 3 === 1) {
-        c.fillStyle = '#b9b4aa'; c.fillRect(x + 20, 30, 80, 156);
-        c.fillStyle = '#43475a'; c.fillRect(x + 27, 40, 30, 62); c.fillRect(x + 63, 40, 30, 62);
-      } else {
-        c.fillStyle = '#7d8088'; c.fillRect(x, 36, 112, 72);
-        c.fillStyle = '#ffd9a0'; c.fillRect(x + 6, 42, 100, 60);
-        c.fillStyle = 'rgba(80,50,50,.75)';
-        for (const k of [22, 58, 88]) { c.beginPath(); c.arc(x + k, 76, 10, 0, 7); c.fill(); c.fillRect(x + k - 13, 86, 26, 16); }
-        c.fillStyle = '#7d8088'; c.fillRect(x + 54, 42, 5, 60);
-      }
-    }
-    c.fillStyle = '#4a5060'; c.textBaseline = 'middle'; c.font = `700 20px ${JP}`; c.fillText('汐見台線', 150, 170);
-  });
-  const side = mat(0xffffff, { map: sideTex, roughness: 0.3, metalness: 0.35, emissiveMap: sideTex, emissive: 0xffffff, emissiveIntensity: 0.3 });
-  const shell = mat('#d8d3c8', { roughness: 0.35, metalness: 0.4 });
-  for (let car = 0; car < 3; car++) {
-    const x = car * 12.4;
-    box(g, 12, 2.5, 2.3, shell, x, GROUND + 2.0, 0);
-    plane(g, 12, 2.5, side, x, GROUND + 2.0, -1.156).rotation.y = Math.PI;
-    plane(g, 12, 2.5, side, x, GROUND + 2.0, 1.156);
-    box(g, 11.6, 0.18, 1.9, K.metal, x, GROUND + 3.34, 0);
-    for (const k of [-3.5, 0, 3.5]) box(g, 1.9, 0.24, 1.3, K.concrete, x + k, GROUND + 3.52, 0);
-    box(g, 11.4, 0.3, 2.0, K.dark, x, GROUND + 0.62, 0);
-    for (const k of [-4.4, -3.2, 3.2, 4.4]) for (const s of [-0.55, 0.55]) cyl(g, 0.34, 0.14, K.dark, x + k, GROUND + 0.55, s, 12).rotation.x = Math.PI / 2;
-    for (const k of [-1.2, 1.2]) box(g, 1.6, 0.4, 1.8, K.dark, x + k, GROUND + 0.5, 0);
-  }
-  for (const [x, s] of [[-6.02, -1], [30.82, 1]]) {
-    plane(g, 1.9, 1.0, mat('#2c3244', { roughness: 0.15, metalness: 0.6 }), x, GROUND + 2.45, 0).rotation.y = (s * Math.PI) / 2;
-    for (const z of [-0.7, 0.7]) plane(g, 0.22, 0.13, s < 0 ? K.lampCool : K.redLamp, x + s * 0.002, GROUND + 1.25, z).rotation.y = (s * Math.PI) / 2;
-  }
-  return solid(g);
+  // a low railing on the lane side all the way, and on the far side past the platform
+  railingRun(p, { x0: -63, x1: 63, y: BED + 0.24, z: 7.53, height: 0.45 });
+  for (const [x0, x1] of [[-63, -31], [31, 63]]) railingRun(p, { x0, x1, y: BED + 0.02, z: 13.14, height: 0.5 });
 }
 
 function carBody(K, paint, kind) {
@@ -972,6 +946,7 @@ function skyline(p, K, rnd) {
       let h = b.h[0] + Math.pow(rnd(), 1.7) * (b.h[1] - b.h[0]);
       if (Math.cos(a) > 0.85) h = Math.min(h, 8 + (r - 56) * 0.05); // and nothing tall in front of the mountain
       const g = group(p, x, GROUND, z, a + Math.PI + (rnd() - 0.5) * 0.5); // local +z faces the middle
+      if (underViaduct(x - 5, x + 5, z - 5, z + 5)) g.removeFromParent(); // a gap for the lines to run out through
       const m = mats[Math.floor(rnd() * 3)];
       surf(g, w, h, m, 0, h / 2, 1.5, 0, 9, 12, rnd(), 0);
       surf(g, 3, h, m, -w / 2, h / 2, 0, -Math.PI / 2, 9, 12, rnd(), 0);
@@ -1017,7 +992,7 @@ function makeBirds(root) {
     const flock = i < 6 ? 0 : 1;
     birds.push({
       g, l, r,
-      cx: flock ? 24 : -9, cz: flock ? 16 : 30, cy: flock ? 4.5 : 8.5,
+      cx: flock ? 24 : -9, cz: flock ? 16 : 30, cy: flock ? 11.8 : 8.5,
       R: (flock ? 6 : 10) + rnd() * 3, speed: (flock ? -0.23 : 0.17) * (0.93 + rnd() * 0.14),
       phase: flock * 2 + rnd() * 0.9, dy: rnd() * 1.6, beat: 7 + rnd() * 3, size: 0.85 + rnd() * 0.35,
     });
@@ -1100,12 +1075,17 @@ export function buildCity(root) {
   /* --- rooftops just beyond the railing --- */
   // [x, width, roof height] - kept low so the eye travels over them
   const low = [[-18.5, 6, -1.4], [-12, 6, -2.3], [-5.5, 6, -2.0], [0.8, 6, -2.6], [7, 6, -1.7], [13.5, 6, -2.4], [20, 6, -1.1], [27, 6, -1.8], [-26, 6, -2.0], [34, 9, -1.4], [-34, 9, -1.6]];
-  low.forEach(([x, w, top], i) => {
-    if (i % 2 === 0) block(p, K, rnd, { x, z: 5.5, w, d: 2.7, floors: 2, style: (i * 3 + 1) % 8, detail: Math.abs(x) < 24 ? 2 : 1, top });
-    else house(p, K, rnd, { x, z: 5.5, w: w - 0.8, d: 2.7, top: top - 0.3, style: (i * 3 + 2) % 8, tiles: i });
+  const aside = new T.Group(); // whatever would stand in a railway's way is built into this and dropped
+  low.forEach(([x, w, high], i) => {
+    // held down, so the platform across the way is not hidden
+    const top = Math.abs(x) < 30 ? Math.min(high, -2.3) : high;
+    const into = underViaduct(x - w / 2, x + w / 2, 4.15, 6.85) ? aside : p;
+    if (i % 2 === 0) block(into, K, rnd, { x, z: 5.5, w, d: 2.7, floors: 2, style: (i * 3 + 1) % 8, detail: Math.abs(x) < 24 ? 2 : 1, top });
+    else house(into, K, rnd, { x, z: 5.5, w: w - 0.8, d: 2.7, top: top - 0.3, style: (i * 3 + 2) % 8, tiles: i });
   });
   // small things on the closest roofs
-  for (const [x, , top] of low.slice(0, 7).filter((_, i) => i % 2 === 0)) {
+  for (const [x, , high] of low.slice(0, 7).filter((_, i) => i % 2 === 0)) {
+    const top = Math.min(high, -2.3);
     for (let k = 0; k < 4; k++) {
       const px = x - 2 + k * 1.3 + rnd() * 0.4;
       cyl(p, 0.14, 0.24, K.rust, px, top + 0.12, 4.55, 9);
@@ -1116,23 +1096,17 @@ export function buildCity(root) {
 
   /* --- full, sunlit trees --- */
   for (const [x, y, z, r, n] of [
-    [-8.8, -0.2, 5.6, 1.7, 1500], [-3.0, -1.4, 6.5, 1.35, 900], [4.1, -0.9, 6.3, 1.5, 1100], [10.4, 0.0, 5.3, 1.65, 1500],
-    [-15.6, -0.1, 6.4, 1.8, 1200], [16.8, -0.5, 6.4, 1.6, 1000], [23.6, 0.1, 5.0, 1.9, 1100], [-22.5, 0.3, 4.9, 2.0, 1100],
-    [-30, -0.6, 6.2, 2.0, 700], [30.5, -0.5, 6.4, 2.1, 700],
-    [-24, -1.6, 20.5, 1.8, 500], [-7, -2.2, 19.8, 1.4, 450], [9.5, -1.8, 19.9, 1.7, 500], [26, -1.4, 20.6, 2.0, 500], [41, -1.6, 20, 1.8, 350], [-42, -1.8, 20, 1.8, 350],
+    // (the near ones are kept low and close in, so the station below shows over their crowns)
+    [-8.8, -3.0, 5.2, 1.7, 1500], [-3.0, -3.0, 5.5, 1.35, 900], [4.1, -3.1, 5.4, 1.5, 1100], [10.4, -2.9, 5.2, 1.65, 1500],
+    [-15.6, -2.7, 5.1, 1.8, 1200], [16.8, -2.6, 5.4, 1.6, 1000], [23.6, -1.6, 5.0, 1.9, 1100], [-22.5, 0.3, 4.9, 2.0, 1100],
+    [-30, -2.8, 5.0, 2.0, 700], [39.5, -0.5, 6.4, 2.1, 700],
+    [-24, -1.6, 20.5, 1.8, 500], [-7, -2.2, 19.8, 1.4, 450], [9.5, -1.8, 19.9, 1.7, 500], [23, -1.4, 20.6, 2.0, 500], [41, -1.6, 20, 1.8, 350], [-42, -1.8, 20, 1.8, 350],
   ]) tree(p, K, F, rnd, x, y, z, r, n);
   // a little park further back
   for (let i = 0; i < 16; i++) tree(p, K, F, rnd, -16 + rnd() * 11, -2.4 + rnd(), 30 + rnd() * 8, 1.6 + rnd() * 0.8, 260);
 
   /* --- railway and road --- */
   railway(root, p, K, rnd);
-  const train = makeTrain(K);
-  train.position.set(-90, 0, 11.65);
-  train.name = 'train';
-  root.add(train);
-  const parked = makeTrain(K);
-  parked.position.set(30, 0, 8.95);
-  root.add(parked);
   const cars = road(root, p, K, rnd);
 
   /* --- first row of buildings across the road --- */
@@ -1146,13 +1120,14 @@ export function buildCity(root) {
     let floors = 2 + Math.floor(rnd() * (Math.abs(cx) < 14 ? 2 : 4));
     const open = Math.abs(cx) < 11; // the view to Fuji (behind.js) stays low
     if (open) floors = 2;
+    const into = underViaduct(cx - w / 2, cx + w / 2, z - 3.3, z + 2.5) ? aside : p;
     if (i % 4 === 2 && floors < 4) {
-      house(p, K, rnd, { x: cx, z, w: w - 0.6, d: 5, top: GROUND + 5.6, style: (i * 5) % 8, tiles: i });
+      house(into, K, rnd, { x: cx, z, w: w - 0.6, d: 5, top: GROUND + 5.6, style: (i * 5) % 8, tiles: i });
     } else {
-      block(p, K, rnd, { x: cx, z, w, d: 5, floors, style: (i * 5 + 2) % 8, detail: Math.abs(cx) < 30 ? 2 : 1 });
+      block(into, K, rnd, { x: cx, z, w, d: 5, floors, style: (i * 5 + 2) % 8, detail: Math.abs(cx) < 30 ? 2 : 1 });
       const top = GROUND + floors * 3;
-      if (i % 2 === 0) vSign(p, K, i, cx - w / 2 + 0.7, top - 1.6, z - 2.95, Math.PI / 2);
-      if (i % 3 === 1 && !open) billboard(p, K, i, cx, top + 0.25, z - 1.8, Math.min(w - 1, 5), Math.PI, i % 2);
+      if (i % 2 === 0) vSign(into, K, i, cx - w / 2 + 0.7, top - 1.6, z - 2.95, Math.PI / 2);
+      if (i % 3 === 1 && !open) billboard(into, K, i, cx, top + 0.25, z - 1.8, Math.min(w - 1, 5), Math.PI, i % 2);
     }
     x += w + 0.35 + rnd() * 0.5;
     i++;
@@ -1162,7 +1137,8 @@ export function buildCity(root) {
 
   /* --- houses packed behind the first row, then taller blocks fading back --- */
   for (let hx = -46; hx < 46; hx += 5.4 + rnd()) {
-    house(p, K, rnd, { x: hx, z: 28.5 + rnd() * 1.6, w: 4.4, d: 4, top: GROUND + 3 + rnd() * 3, style: Math.floor(rnd() * 8), tiles: Math.floor(rnd() * 3), turn: (rnd() - 0.5) * 0.3 });
+    const into = underViaduct(hx - 2.6, hx + 2.6, 26.3, 32.4) ? aside : p;
+    house(into, K, rnd, { x: hx, z: 28.5 + rnd() * 1.6, w: 4.4, d: 4, top: GROUND + 3 + rnd() * 3, style: Math.floor(rnd() * 8), tiles: Math.floor(rnd() * 3), turn: (rnd() - 0.5) * 0.3 });
   }
   for (const [z, n0, n1, spread] of [[35, 2, 3, 46], [43, 3, 4, 48], [50.5, 3, 6, 48]]) {
     for (let bx = -spread; bx < spread;) {
@@ -1173,8 +1149,9 @@ export function buildCity(root) {
         const open = Math.abs(cx) < (z - 2.7) * 0.55; // the view to Fuji again
         if (open) floors = Math.min(floors, z < 40 ? 2 : 3);
         const zz = z + rnd() * 3 - 1.5;
-        block(p, K, rnd, { x: cx, z: zz, w, d: 5, floors, style: Math.floor(rnd() * 8), detail: rnd() < 0.55 ? 1 : 0 });
-        if (!open && rnd() < 0.18) billboard(p, K, Math.floor(rnd() * 8), cx, GROUND + floors * 3 + 0.3, zz - 1.8, 5, Math.PI, rnd() < 0.5);
+        const into = underViaduct(cx - w / 2, cx + w / 2, zz - 3.2, zz + 2.5) ? aside : p;
+        block(into, K, rnd, { x: cx, z: zz, w, d: 5, floors, style: Math.floor(rnd() * 8), detail: rnd() < 0.55 ? 1 : 0 });
+        if (!open && rnd() < 0.18) billboard(into, K, Math.floor(rnd() * 8), cx, GROUND + floors * 3 + 0.3, zz - 1.8, 5, Math.PI, rnd() < 0.5);
       }
       bx += w + 0.6 + rnd() * 1.4;
     }
@@ -1183,12 +1160,16 @@ export function buildCity(root) {
   /* --- beyond both ends of the lane --- */
   for (const s of [-1, 1]) {
     const k = s < 0 ? 0 : 3;
-    block(p, K, rnd, { x: s * 24.4, z: -0.2, w: 6, d: 6, floors: 2, style: 2 + k, detail: 2, top: -0.4 });
-    billboard(p, K, 3 + k, s * 23.4, -0.15, -0.2, 3.6, s < 0 ? Math.PI / 2 : -Math.PI / 2, true);
-    block(p, K, rnd, { x: s * 31, z: -4.5, w: 6, d: 6, floors: 4, style: 7 - k, detail: 2 });
-    block(p, K, rnd, { x: s * 31.5, z: 2.6, w: 6, d: 5, floors: 3, style: 1 + k, detail: 1 });
-    vSign(p, K, 4 + k, s * 27.8, 2.6, -2.6, s < 0 ? Math.PI / 2 : -Math.PI / 2);
-    vSign(p, K, 9 + k, s * 28.2, 0.8, 1.2, s < 0 ? Math.PI / 2 : -Math.PI / 2);
+    // the shrine hill (shrine-end.js) stands on the near lots at that end: build them aside, so the dice fall as before
+    const near = s < 0 ? new T.Group() : p;
+    block(s < 0 ? near : aside, K, rnd, { x: s * 24.4, z: -0.2, w: 6, d: 6, floors: 2, style: 2 + k, detail: 2, top: s < 0 ? -0.4 : -3.2 }); // +X: roof and antennae stay under the station floor
+    // the station's concourse (station-end.js) takes the billboard's place at the +X end, so it is built aside too
+    billboard(s < 0 ? near : new T.Group(), K, 3 + k, s * 23.4, -0.15, -0.2, 3.6, s < 0 ? Math.PI / 2 : -Math.PI / 2, true);
+    // at +X the upper railway (viaduct.js) runs through these two lots, and the shrine has the others
+    block(aside, K, rnd, { x: s * 31, z: -4.5, w: 6, d: 6, floors: 4, style: 7 - k, detail: 2 });
+    block(aside, K, rnd, { x: s * 31.5, z: 2.6, w: 6, d: 5, floors: 3, style: 1 + k, detail: 1 });
+    vSign(aside, K, 4 + k, s * 27.8, 2.6, -2.6, s < 0 ? Math.PI / 2 : -Math.PI / 2);
+    vSign(aside, K, 9 + k, s * 28.2, 0.8, 1.2, s < 0 ? Math.PI / 2 : -Math.PI / 2);
     block(p, K, rnd, { x: s * 39, z: -1.5, w: 6, d: 9, floors: 5, style: 4, detail: 1 });
     block(p, K, rnd, { x: s * 47, z: 3, w: 6, d: 9, floors: 4, style: 6 - k, detail: 1 });
     block(p, K, rnd, { x: s * 47, z: -9, w: 9, d: 9, floors: 6, style: k, detail: 0 });
@@ -1203,33 +1184,26 @@ export function buildCity(root) {
     const d = 4 + rnd() * 2;
     const floors = 3 + Math.floor(rnd() * 3); // tops between y = 4 and 10
     const zz = -3.4 - rnd() * 1.2 - d / 2;
-    block(p, K, rnd, { x: cx, z: zz, w, d, floors, style: (i * 3 + 4) % 8, detail: Math.abs(cx) < 20 ? 2 : 1 });
+    const into = cx > 0 && underViaduct(cx - w / 2, cx + w / 2, zz - d / 2, zz + d / 2 + 0.6) ? aside : p;
+    block(into, K, rnd, { x: cx, z: zz, w, d, floors, style: (i * 3 + 4) % 8, detail: Math.abs(cx) < 20 ? 2 : 1 });
     const top = GROUND + floors * 3;
-    if (i % 3 === 0) vSign(p, K, i + 2, cx + w / 2 - 0.6, Math.max(4.3, top - 1.4), zz + d / 2 + 0.45, Math.PI / 2);
-    if (i % 4 === 1) billboard(p, K, i + 2, cx, top + 0.25, zz + 1, Math.min(w - 1, 5), 0, true);
+    if (i % 3 === 0) vSign(into, K, i + 2, cx + w / 2 - 0.6, Math.max(4.3, top - 1.4), zz + d / 2 + 0.45, Math.PI / 2);
+    if (i % 4 === 1) billboard(into, K, i + 2, cx, top + 0.25, zz + 1, Math.min(w - 1, 5), 0, true);
     bx += w + 0.15;
   }
   for (const [z, floors, spread] of [[-15, 5, 44], [-26, 6, 46], [-40, 7, 40]]) {
     for (let bx = -spread; bx < spread; bx += 9 + rnd() * 3) {
-      block(p, K, rnd, { x: bx, z: z + rnd() * 3, w: 9, d: 6, floors: floors + Math.floor(rnd() * 2), style: Math.floor(rnd() * 8), detail: z > -20 ? 1 : 0 });
+      const zz = z + rnd() * 3, into = underViaduct(bx - 4.6, bx + 4.6, zz - 3.1, zz + 3.6) ? aside : p;
+      block(into, K, rnd, { x: bx, z: zz, w: 9, d: 6, floors: floors + Math.floor(rnd() * 2), style: Math.floor(rnd() * 8), detail: z > -20 ? 1 : 0 });
     }
   }
   for (let k = 0; k < 12; k++) tree(p, K, F, rnd, -30 + k * 5.4 + rnd() * 2, 3 + rnd(), -12.2 - rnd(), 1.5 + rnd() * 0.6, 220);
 
   /* --- utility poles and their wires --- */
-  const nearPoles = [-27, -13.5, -5.6, 7.4, 17.5, 29].map((px, k) => pole(p, K, px, 4.15, [4.6, 4.9, 4.5, 4.8, 4.5, 4.7][k], k !== 2 && k !== 4));
+  const nearPoles = [-27, -13.5, -5.6, 7.4, 17.5, 23.2].map((px, k) => pole(p, K, px, 4.15, [4.6, 4.9, 4.5, 4.8, 4.5, 4.7][k], k !== 2 && k !== 4));
   for (let k = 0; k + 1 < nearPoles.length; k++) wireRun(p, K, nearPoles[k], nearPoles[k + 1], rnd, 0.16, 0.007);
-  const farPoles = [-44, -29, -15, -9, 13, 27, 43].map((px) => pole(p, K, px, 19.3, 3.2 + rnd() * 0.6, rnd() < 0.7));
-  for (let k = 0; k + 1 < farPoles.length; k++) wireRun(p, K, farPoles[k], farPoles[k + 1], rnd, 0.22, 0.01);
-  // service drops crossing the view
-  for (const [a, b] of [
-    [[-13.5, 2.6, 4.15], [-10, -1.6, 5.5]], [[-5.6, 2.4, 4.15], [-1, -2.2, 5.6]], [[7.4, 2.6, 4.15], [12, -2.0, 5.4]],
-    [[-5.6, 3.9, 4.15], [-15, 1.2, 19.3]], [[7.4, 4.1, 4.15], [13, 1.8, 19.3]], [[17.5, 3.6, 4.15], [22, -0.6, 5.5]],
-    [[-27, 3.4, 4.15], [-31, 6, -3]], [[29, 3.4, 4.15], [31, 6, -3]],
-  ]) {
-    cable(p, a, b, 0.25, 0.008, K.wire);
-    cable(p, [a[0], a[1] - 0.14, a[2]], [b[0], b[1] - 0.1, b[2]], 0.34, 0.006, K.wire);
-  }
+  const farPoles = [-44, -29, -15, -4.6, 17.2, 27, 43].map((px) => pole(p, K, px, 19.3, 3.2 + rnd() * 0.6, rnd() < 0.7));
+  for (let k = 0; k + 1 < farPoles.length; k++) if (farPoles[k][0][0] > 20 || farPoles[k + 1][0][0] < -20) wireRun(p, K, farPoles[k], farPoles[k + 1], rnd, 0.22, 0.01);
   // wires behind the stalls, above roof height
   for (let k = 0; k < 4; k++) cable(p, [-24, 4.6 + k * 0.28, -2.7], [0, 4.9 + k * 0.22, -2.75], 0.3, 0.008, K.wire);
   for (let k = 0; k < 4; k++) cable(p, [0, 4.9 + k * 0.22, -2.75], [24, 4.4 + k * 0.3, -2.7], 0.3, 0.008, K.wire);
@@ -1240,6 +1214,7 @@ export function buildCity(root) {
   }
 
   skyline(p, K, rnd);
+  { const grove = random(611); for (const t of SHRINE_TREES) tree(p, K, F, grove, ...t); }
   plantFoliage(root, F);
 
   // only what stands close to the lane may cast a shadow; distant things skip shadows altogether
@@ -1255,49 +1230,25 @@ export function buildCity(root) {
 
   const welded = group(root);
   weld(p, welded);
+  const rivets = [];
+  p.traverse((o) => { if (o.isInstancedMesh && o.parent.name === 'trackside') rivets.push(o); });
+  for (const o of rivets) welded.attach(o);
   p.removeFromParent();
 
   const birds = makeBirds(root);
   const air = makeAir(root);
 
-  /* The train on the far track comes round by itself. An announcement can call it: it only ever jumps while it is
-     out of sight (past x = 75), back to where every round begins. */
-  const START = -95, LOOP = 320, CRUISE = 9, GONE = 75;
-  let shift = 62, speed = CRUISE, now = 0, called = ''; // '' | 'coming' (this one must leave first) | 'passing'
-  const round = () => (((now * CRUISE + shift) % LOOP) + LOOP) % LOOP;
-  const restart = () => { shift -= round(); called = 'passing'; };
-  function drive(t) {
-    const dt = Math.max(0, Math.min(0.1, t - now));
-    now = t;
-    const want = called === 'coming' ? 20 : called === 'passing' ? 12 : CRUISE;
-    speed += (want - speed) * Math.min(1, dt * 1.5);
-    shift += (speed - CRUISE) * dt;
-    if (START + round() >= GONE) {
-      if (called === 'coming') restart();
-      else if (called === 'passing') { called = ''; speed = CRUISE; }
-    }
-    train.position.x = START + round();
-    train.visible = train.position.x < GONE;
-  }
-  const express = {
-    get x() { return train.position.x; },
-    get coming() { return called === 'coming'; },
-    /** Makes sure a train passes the lane soon. */
-    call() {
-      if (train.position.x >= GONE) { restart(); train.position.x = START; train.visible = true; }
-      else called = train.position.x < -10 ? 'passing' : 'coming';
-    },
-  };
+  const trains = createTrains(root); // viaduct.js: the two trains and their timetable
 
   function update(seconds) {
     const t = seconds || 0;
     sky.material.uniforms.uTime.value = t;
     F.time.value = t;
-    drive(t);
+    trains.update(t);
     for (const c of cars) c.g.position.x = ((((c.x0 + c.dir * c.speed * t + 65) % 130) + 130) % 130) - 65;
     birds(t);
     air(t);
   }
   update(0);
-  return { sky, update, train: express };
+  return { sky, update, train: trains.express };
 }

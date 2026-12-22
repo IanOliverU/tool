@@ -247,27 +247,30 @@ export function createDaytime({ T, scene, renderer, sun, sky, getPost, night }) 
   if (skyU) {
     Object.assign(skyU, {
       uStars: { value: 0 }, uMoon: { value: 0 }, uDisc: { value: 1 }, uSunGlow: { value: 1 },
-      uMoonDir: { value: new T.Vector3(0.36, 0.2, -0.91).normalize() },
+      uMoonDir: { value: new T.Vector3(-0.8, 0.25, 0.55).normalize() },
     });
+    // behind.js may have put its hills into this shader first: hide the stars behind those too
+    const hills = sky.material.fragmentShader.includes('float fuji') ? '(1.0 - town) * (1.0 - fuji)' : '(1.0 - town)';
     sky.material.fragmentShader = sky.material.fragmentShader
       .replace('varying vec3 vDir;', 'uniform float uStars, uMoon, uDisc, uSunGlow;\nuniform vec3 uMoonDir;\nvarying vec3 vDir;')
       .replace('pow(mu, 350.0) * 3.0;', 'pow(mu, 350.0) * 3.0 * uSunGlow;')
       .replace('pow(mu, 40.0) * 0.9);', 'pow(mu, 40.0) * 0.9) * uSunGlow;')
-      .replace('disc * (1.0 - cloudA * 0.8);', `disc * (1.0 - cloudA * 0.8) * uDisc;
+      .replace(/(\* disc \*[^;]*);/, `$1 * uDisc;
+        // stars and moon stand behind the far rooftops
         if (uStars > 0.001 && h > 0.0) {
           vec3 sp = d * 150.0;
           vec3 cell = floor(sp);
           float r = hash(cell.xy + cell.z * 17.31);
           float dot1 = 1.0 - smoothstep(0.12, 0.34, length(fract(sp) - 0.5));
           float twinkle = 0.75 + 0.25 * sin(uTime * 1.7 + r * 300.0);
-          col += vec3(0.85, 0.9, 1.0) * step(0.965, r) * dot1 * (r - 0.965) * 70.0 * twinkle * uStars * (1.0 - cloudA) * smoothstep(0.01, 0.12, h);
+          col += vec3(0.85, 0.9, 1.0) * step(0.975, r) * dot1 * (r - 0.975) * 55.0 * twinkle * uStars * (1.0 - cloudA) * smoothstep(0.04, 0.16, h) * ${hills};
         }
         if (uMoon > 0.001) {
           float md = dot(d, uMoonDir);
-          float face = smoothstep(0.99935, 0.99950, md);
-          float blot = 0.8 + 0.2 * noise((d.xy - uMoonDir.xy) * 130.0 + 3.0);
-          col = mix(col, vec3(2.3, 2.3, 2.1) * blot, face * uMoon * (1.0 - cloudA * 0.6));
-          col += vec3(0.25, 0.32, 0.55) * pow(max(md, 0.0), 220.0) * 0.5 * uMoon;
+          float face = smoothstep(0.99965, 0.99973, md);
+          float blot = 0.8 + 0.2 * noise((d.xy - uMoonDir.xy) * 170.0 + 3.0);
+          col = mix(col, vec3(1.7, 1.7, 1.55) * blot, face * uMoon * (1.0 - cloudA * 0.6) * ${hills});
+          col += vec3(0.25, 0.32, 0.55) * pow(max(md, 0.0), 400.0) * 0.35 * uMoon * ${hills};
         }`);
     sky.material.needsUpdate = true;
   }

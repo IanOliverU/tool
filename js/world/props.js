@@ -915,43 +915,25 @@ export function buildProps(root) {
      The middle of the lane stays clear.
      ===================================================================== */
 
-  // stall side, to the right
+  // The stall side is kept to the dividing posts (|x| = 4.79, 7.22, 9.66, 12.09, 14.52, 16.96), so no shop is
+  // hidden behind furniture. Posts not listed here have one of the signs from stalls.js.
+  // to the right
   recycleBins(2.34, -0.24);
-  pot(2.72, -0.18, 1.05, 1, 0);
-  pot(2.93, 0.02, 0.75, 0, 2);
-  aFrame(3.28, 0.34, -0.35, 1);
-  extinguisher(3.82, -0.42);
-  crateStack(4.45, -0.34, 1);
-  cat(props, 4.45 + 0.46, 0.335, -0.35, -0.3, 0x2a2624, 0xe8e4da);
-  bicycle(6.15, 0.12, 0.04, 0, 0.08);
-  bamboo(7.05, -0.4);
-  publicPhone(9.75, -0.3);
-  postBox(10.75, -0.18);
-  aFrame(11.5, 0.3, -0.4, 3);
-  parcels(12.3, -0.3);
-  recycleBins(13.6, -0.32);
-  bicycle(14.9, 0.0, -0.05, 2, 0.08);
-  bench(17.3, -0.3);
-  for (const [px, k] of [[8.05, 1], [8.3, 3], [16.1, 2], [18.4, 1]]) pot(px, -0.36 + rnd() * 0.08, 0.8 + rnd() * 0.3, k, k + 1);
+  pot(2.72, -0.42, 0.75, 0, 2);
+  bamboo(7.22, -0.37);
+  publicPhone(9.66, -0.28);
+  postBox(12.09, -0.31);
+  aFrame(16.96, -0.32, -0.3, 1);
+  pot(19.05, -0.4, 0.85, 1, 0);
 
-  // stall side, to the left
+  // to the left
   recycleBins(-2.34, -0.24);
-  umbrellaStand(-2.85, -0.34);
-  pot(-3.2, -0.1, 1.15, 2);
-  pot(-3.42, 0.14, 0.72, 0, 4);
-  aFrame(-3.8, 0.36, 0.4, 0);
-  bench(-5.0, -0.22);
-  cat(props, -4.72, 0.437, -0.18, 0.35, 0xd8903c, 0xf4ead8);
-  crateStack(-6.6, -0.34, 0);
-  parcels(-7.75, -0.28);
-  bicycle(-9.1, 0.1, Math.PI - 0.05, 1, -0.08);
-  aFrame(-10.2, 0.32, 0.3, 4);
-  extinguisher(-11.1, -0.42);
-  bamboo(-11.7, -0.38);
-  postBox(-13.2, -0.2);
-  crateStack(-14.6, -0.34, 2);
-  bench(-16.5, -0.28);
-  for (const [px, k] of [[-8.35, 0], [-12.4, 3], [-15.4, 1], [-18.2, 2]]) pot(px, -0.36 + rnd() * 0.08, 0.8 + rnd() * 0.3, k, k);
+  aFrame(-4.79, -0.32, 0.3, 0);
+  cat(props, -7.55, 0, 0.04, 0.35, 0xd8903c, 0xf4ead8);
+  extinguisher(-2.78, -0.45);
+  postBox(-12.09, -0.36);
+  bamboo(-14.52, -0.37);
+  pot(-19.05, -0.4, 0.85, 2, 3);
 
   // railing side, near the viewer: low things only
   planter(1.75, 3.16, 0.85, 0);
@@ -974,6 +956,8 @@ export function buildProps(root) {
   cat(props, -12.35, 0.437, 3.02, Math.PI + 0.4, 0xb8b4ac, 0x4a4642);
   planter(11.3, 3.18, 1.0, 4);
   bench(12.6, 3.06, Math.PI);
+  crate(props, -13.55, 0, 3.08, 1, false, 0.04);
+  cat(props, -13.55, 0.27, 3.06, Math.PI - 0.3, 0x2a2624, 0xe8e4da);
   umbrellaStand(14.3, 3.16);
   bicycle(-14.6, 3.08, 0.05, 0, 0.08);
   parcels(16.3, 3.1);

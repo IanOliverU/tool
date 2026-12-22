@@ -54,7 +54,7 @@ const PON = `<svg viewBox="0 0 240 262" aria-hidden="true">
   <path d="M158 168l24-6-4 16 8 10-26-2z" fill="#d1562f"/>
 </g>
 <circle cx="121" cy="47" r="15" fill="#f6efe0"/>
-<text x="121" y="54" font-size="19" font-weight="700" text-anchor="middle" fill="#b8402e" font-family="'Noto Sans JP',sans-serif">道</text>
+<text x="121" y="54" font-size="19" font-weight="700" text-anchor="middle" fill="#b8402e" font-family="'Noto Sans JP',sans-serif">ガ</text>
 <g fill="#fff" font-size="13" font-weight="700" text-anchor="middle" font-family="'Geist Mono',monospace"><text x="121" y="187">kit</text><text x="121" y="199">bag</text></g>
 <circle cx="70" cy="138" r="7" fill="#f0968a" opacity=".6"/><circle cx="172" cy="138" r="7" fill="#f0968a" opacity=".6"/>
 <path class="spark" d="M214 96l4 13 13 4-13 4-4 13-4-13-13-4 13-4z" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>

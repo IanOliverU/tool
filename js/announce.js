@@ -123,7 +123,7 @@ function windowLight() {
       void main() {
         // where along the train this spot is looking; the slant comes from the light arriving at an angle
         float u = vWorld.x - uTrain + vWorld.z * 0.55 - vWorld.y * 0.45;
-        float along = smoothstep(-7.5, -4.5, u) * (1.0 - smoothstep(29.0, 32.0, u));
+        float along = smoothstep(-10.0, -7.0, u) * (1.0 - smoothstep(7.0, 10.0, u));
         float f = fract(u / 5.6);
         float pane = smoothstep(0.08, 0.34, f) * (1.0 - smoothstep(0.62, 0.88, f));
         float edge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(0.0, 0.18, 1.0 - vUv.x) * smoothstep(0.0, 0.3, 1.0 - vUv.y);
@@ -188,15 +188,17 @@ export function createAnnounce(ctx) {
       if (!run) return;
       const train = ctx.city.train, x = train.x;
       run.age += dt;
-      // the three carriages reach from x - 6 to x + 31; you stand at x = 0
-      const gap = Math.max(0, x - 6, -(x + 31));
-      const gone = !train.coming && x - 6 > 34;
-      const level = gone ? 0 : 1 / (1 + (gap / 15) ** 2);
+      // x is the middle of the two cars, which reach about 7 m either way; you stand at x = 0
+      const gap = Math.max(0, Math.abs(x) - 7);
+      const gone = !train.coming && Math.abs(x) > 36;
+      // a train standing at the platform is all but silent
+      const moving = 0.12 + 0.88 * Math.min(1, train.speed / 7);
+      const level = gone ? 0 : moving / (1 + (gap / 15) ** 2);
       stir = Math.max(level, stir - dt * 0.3); // the air keeps moving a while after the last car
 
       light.uniforms.uTrain.value = x;
       // gentler while the sun is strong
-      light.uniforms.uK.value = clamp(1.7 - ctx.sun.intensity * 0.3, 0.55, 1.4) * Math.min(1, run.age);
+      light.uniforms.uK.value = clamp(1.7 - ctx.sun.intensity * 0.3, 0.55, 1.4) * Math.min(1, run.age) * moving;
       light.root.visible = !gone && gap < 16;
 
       lanterns.forEach((g, i) => { // on top of the everyday sway that stalls.js has just set
@@ -206,7 +208,7 @@ export function createAnnounce(ctx) {
 
       // which ear: where the middle of the train is, as seen by whichever way you are turned
       right.set(1, 0, 0).applyQuaternion(ctx.camera.quaternion);
-      const cx = x + 12.4, cz = 11.65;
+      const cx = x, cz = 14.5;
       const pan = clamp(((cx * right.x + cz * right.z) / Math.hypot(cx, cz)) * 0.9, -0.9, 0.9);
       if (level > 0.02) rumble.set(level, pan);
       else rumble.stop();

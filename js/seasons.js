@@ -14,7 +14,7 @@ const FLOOR_Y = 0;
 // sRGB hex strings, or [r, g, b] arrays for linear multipliers
 const PROFILES = {
   spring: {
-    n: { hemiI: 0.66, sunI: 3.0, spillI: 0.55, exposure: 1.05, env: 0.6, haze: 0.0135, bloom: 0.27, shafts: 1, snow: 0, lit: 0.6, gAmt: 1, emisI: 0.7, flyTint: 1 },
+    n: { hemiI: 0.66, sunI: 3.0, spillI: 0.55, exposure: 1.05, env: 0.6, haze: 0.0095, bloom: 0.25, shafts: 0.9, snow: 0, lit: 0.6, gAmt: 1, emisI: 0.7, flyTint: 1 },
     c: {
       hemiSky: '#f4d0e2', hemiGnd: '#704650', sun: '#ffc6a8', spill: '#ffe4d2', emis: '#9a4a60',
       skyLow: '#f4b8c0', skyMid: '#b8a8d8', skyTop: '#6a88c8', skyHaze: '#e8b8b8', skyHazeSun: '#ffc6a0', cloudLit: '#ffd8d6', cloudShade: '#a68aae', skyDeep: '#7a5a64',
@@ -30,7 +30,7 @@ const PROFILES = {
     },
   },
   autumn: {
-    n: { hemiI: 0.52, sunI: 3.9, spillI: 0.55, exposure: 1.02, env: 0.5, haze: 0.0125, bloom: 0.27, shafts: 1.2, snow: 0, lit: 0.65, gAmt: 1, emisI: 0.7, flyTint: 1 },
+    n: { hemiI: 0.52, sunI: 3.9, spillI: 0.55, exposure: 1.02, env: 0.5, haze: 0.0085, bloom: 0.23, shafts: 0.85, snow: 0, lit: 0.65, gAmt: 1, emisI: 0.7, flyTint: 1 },
     c: {
       hemiSky: '#e8b48c', hemiGnd: '#6c3a1a', sun: '#ff8c3a', spill: '#ffc07a', emis: '#8a3a0c',
       skyLow: '#e8905e', skyMid: '#c4909a', skyTop: '#566a9e', skyHaze: '#d89870', skyHazeSun: '#ff8030', cloudLit: '#ffa866', cloudShade: '#785870', skyDeep: '#6a4640',

@@ -2,6 +2,9 @@
 import { T, LAYOUT, JP, MONO, random, tex, fit, mat, glow, lightPool, mesh, box, plane, cyl, ball, cable, group } from './kit.js';
 import { weather, setLaneMap } from './surfaces.js';
 import { dressPaving, pavingMaps, laneMap } from './surfaces-ground.js';
+import { shrineEnd } from './shrine-end.js';
+import { stationEnd } from './station-end.js';
+import { viaduct, lowerStation } from './viaduct.js';
 
 const { x0: X0, x1: X1, stallZ: SZ, railZ: RZ, roofY: RY, roofZ1: RZ1 } = LAYOUT;
 const PI = Math.PI;
@@ -512,7 +515,6 @@ function ledBoards(p, M) {
   const boards = [
     [3.72, 1.15, '琴ノ浜線 のりば', [['17:42', '各停', '琴ノ浜', '1'], ['17:49', '急行', '朝霧台', '2'], ['17:55', '各停', '星見ヶ丘', '1']]],
     [-6.12, 1.2, '鈴掛バスのりば', [['17:45', '03系', '灯台前', 'A'], ['17:58', '11系', '夕凪団地', 'B'], ['18:10', '03系', '灯台前', 'A']]],
-    [10.92, 1.15, '朝霧線 のりば', [['17:44', '快速', '白波港', '3'], ['17:52', '各停', '朝霧台', '4'], ['18:03', '各停', '白波港', '3']]],
   ];
   boards.forEach(([x, z, title, rows], n) => {
     const map = tex(512, 160, (g) => {
@@ -542,38 +544,32 @@ function ledBoards(p, M) {
   });
 }
 
+/** The one sign over the lane besides the boards: the way to the shrine, in cream and dark red. */
 function wayfinding(p, M) {
-  const AW = 1024, AH = 1024, H = 204;
-  const signs = [
-    (g) => { panel(g, '#f0c22c', '#17140f'); txt(g, '←', 80, 102, 100, 120); txt(g, '夕凪坂駅 北口', 560, 74, 780, 92); txt(g, 'Yunagizaka Sta. North Exit', 560, 160, 780, 44); },
-    (g) => { panel(g, '#f4f2ea', '#1c2430'); chip(g, '#2f8f6a', 'K', 110); txt(g, '琴ノ浜線 のりば 1·2', 600, 74, 780, 88); txt(g, 'Kotonohama Line  Platforms', 600, 160, 780, 42); },
-    (g) => { panel(g, '#14495a', '#f2efe4'); txt(g, '鈴掛横丁', 370, 82, 660, 106); txt(g, 'Suzukake Alley', 370, 164, 500, 36); txt(g, '→', 900, 102, 160, 130); g.fillStyle = '#e9a13c'; g.fillRect(730, 30, 8, 144); },
-    (g) => { panel(g, '#f4f2ea', '#1c2430'); chip(g, '#c4512c', 'A', 110); txt(g, '朝霧線・バスのりば', 590, 74, 780, 86); txt(g, 'Asagiri Line / Bus  →', 590, 160, 780, 44); },
-    (g) => { panel(g, '#f0c22c', '#17140f'); txt(g, '南口', 230, 90, 360, 124); txt(g, 'South Exit', 230, 176, 340, 38); txt(g, 'お手洗い　コインロッカー', 710, 76, 560, 62); txt(g, 'Toilets / Lockers  →', 710, 152, 560, 46); },
-  ];
-  function panel(g, bg, fg) {
-    g.fillStyle = bg; g.fillRect(0, 0, AW, H);
-    g.strokeStyle = fg; g.lineWidth = 5; g.strokeRect(10, 10, AW - 20, H - 20);
-    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-  }
-  function txt(g, t, x, y, max, size) { fit(g, t, x, y, max, size); }
-  function chip(g, color, letter, x) {
-    const prev = g.fillStyle;
-    g.fillStyle = color; g.beginPath(); g.arc(x, H / 2, 72, 0, PI * 2); g.fill();
-    g.fillStyle = '#fff'; fit(g, letter, x, H / 2 + 4, 90, 92, MONO);
-    g.fillStyle = prev;
-  }
-  const map = tex(AW, AH, (g) => {
-    signs.forEach((draw, i) => { g.save(); g.translate(0, i * H); draw(g); g.restore(); });
+  const W = 1024, H = 204;
+  const map = tex(W, H, (g) => {
+    g.fillStyle = '#fbf1da'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#8e1f10'; g.lineWidth = 5; g.strokeRect(10, 10, W - 20, H - 20);
+    g.textBaseline = 'middle';
+    // round badge like the line signs, with a little torii in it
+    g.fillStyle = '#b8321f'; g.beginPath(); g.arc(110, H / 2, 72, 0, PI * 2); g.fill();
+    g.fillStyle = '#fff6e2';
+    g.beginPath(); g.moveTo(58, 62); g.quadraticCurveTo(110, 76, 162, 62); g.lineTo(159, 76); g.quadraticCurveTo(110, 89, 61, 76); g.fill();
+    g.fillRect(70, 96, 80, 9); g.fillRect(105, 80, 10, 18);
+    for (const x of [80, 130]) g.fillRect(x, 82, 11, 68);
+    g.textAlign = 'left'; g.fillStyle = '#2a1a12';
+    fit(g, '鈴掛稲荷神社', 222, 74, 560, 88); fit(g, 'Suzukake Inari Shrine', 224, 160, 560, 42);
+    g.textAlign = 'center'; g.fillStyle = '#8e1f10';
+    g.fillRect(820, 40, 3, H - 80);
+    fit(g, '参道', 908, 72, 130, 54);
+    g.strokeStyle = '#8e1f10'; g.lineWidth = 8; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(908, 172); g.lineTo(908, 122); g.moveTo(888, 141); g.lineTo(908, 121); g.lineTo(928, 141); g.stroke();
   });
   const face = glow('#ffffff', 1.05, { map });
-  const places = [[-3.6, 0, 1.25], [6, 2, 1.3], [-10.8, 1, 1.2], [13.2, 3, 1.2], [-15.6, 4, 1.3]];
-  for (const [bx, i, z] of places) {
-    const x = bx + 0.12, y = 2.62;
-    box(p, 0.08, 0.28, 1.32, M.dark, x, y, z);
-    for (const s of [-1, 1]) turnY(cell(p, 1.28, 0.255, face, [0, i * H, AW, H], AW, AH, x + s * 0.0415, y, z), s * PI / 2);
-    hangers(p, M, x, z, 0.5, y + 0.14);
-  }
+  const x = -15.48, y = 2.7, z = 1.3; // a little high, clear of the shrine's plaque
+  box(p, 0.08, 0.28, 1.32, M.dark, x, y, z);
+  for (const s of [-1, 1]) turnY(plane(p, 1.28, 0.255, face, x + s * 0.0415, y, z), s * PI / 2);
+  hangers(p, M, x, z, 0.5, y + 0.14);
 }
 
 function clockAndSpeakers(p, M) {
@@ -831,168 +827,6 @@ function railing(p, M, N) {
   }
 }
 
-/* ======================================================================== end gates */
-function stationEnd(p, M) {
-  const X = X1;
-  const zm = (SZ + RZ) / 2;
-  // the concourse beyond the gates
-  const map = tex(1024, 768, (g) => {
-    const W = 1024, H = 768;
-    const grad = g.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#6d5a44'); grad.addColorStop(0.5, '#d9b27a'); grad.addColorStop(1, '#7a6048');
-    g.fillStyle = grad; g.fillRect(0, 0, W, H);
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#fff3d2'; for (let x = 60; x < W; x += 180) g.fillRect(x, 40, 110, 16);
-    // ticket machines and fare map
-    g.fillStyle = '#f4efe0'; g.fillRect(60, 130, 560, 250);
-    g.strokeStyle = '#2f8f6a'; g.lineWidth = 8; g.beginPath(); g.moveTo(100, 250); g.lineTo(580, 250); g.stroke();
-    g.strokeStyle = '#c4512c'; g.beginPath(); g.moveTo(200, 340); g.quadraticCurveTo(340, 180, 540, 170); g.stroke();
-    const stops = ['灯台前', '白波港', '夕凪坂', '琴ノ浜', '朝霧台', '星見ヶ丘'];
-    stops.forEach((s, i) => {
-      const x = 110 + i * 92;
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(x, 250, 12, 0, PI * 2); g.fill();
-      g.strokeStyle = '#333'; g.lineWidth = 3; g.stroke();
-      g.fillStyle = i === 2 ? '#c4301f' : '#222'; fit(g, s, x, 286, 86, 22); fit(g, `¥${150 + Math.abs(i - 2) * 60}`, x, 314, 80, 20, MONO);
-    });
-    g.fillStyle = '#222'; fit(g, 'きっぷ運賃表　Fare Map', 340, 160, 500, 34);
-    for (let i = 0; i < 4; i++) {
-      const x = 70 + i * 142;
-      g.fillStyle = '#c9c4b6'; g.fillRect(x, 420, 126, 270);
-      g.fillStyle = '#1d3a4a'; g.fillRect(x + 14, 444, 98, 76);
-      g.fillStyle = '#9fe0d0'; fit(g, 'きっぷ', x + 63, 482, 84, 28);
-      for (let k = 0; k < 9; k++) { g.fillStyle = ['#e7b23a', '#c4512c', '#2f8f6a'][k % 3]; g.fillRect(x + 18 + (k % 3) * 32, 540 + Math.floor(k / 3) * 30, 24, 20); }
-      g.fillStyle = '#333'; g.fillRect(x + 20, 648, 86, 12);
-    }
-    g.fillStyle = '#2d241c'; g.fillRect(660, 140, 310, 560);
-    for (let i = 0; i < 6; i++) { g.fillStyle = `hsl(${30 + i * 4},55%,${58 - i * 6}%)`; g.fillRect(680, 640 - i * 58, 270, 50); }
-    g.fillStyle = '#ffe9bd'; g.fillRect(680, 160, 270, 150);
-    g.fillStyle = '#4a3020'; fit(g, '↑ のりば 1·2', 815, 236, 240, 42);
-    const r = random(71);
-    for (let i = 0; i < 4; i++) { // commuters as soft silhouettes
-      const x = 690 + i * 70 + r() * 20, y = 520 + r() * 60;
-      g.fillStyle = 'rgba(30,22,20,.8)'; g.beginPath(); g.arc(x, y - 72, 18, 0, PI * 2); g.fill(); g.fillRect(x - 22, y - 56, 44, 90); g.fillRect(x - 18, y + 30, 14, 70); g.fillRect(x + 4, y + 30, 14, 70);
-    }
-  });
-  turnY(plane(p, RZ - SZ + 0.3, 3.15, glow('#ffffff', 0.9, { map }), X + 0.95, 1.55, zm), -PI / 2);
-  box(p, 1.1, 0.02, RZ - SZ + 0.3, M.stone, X + 0.5, -0.005, zm);
-  for (const z of [SZ - 0.1, RZ + 0.12]) box(p, 1.0, 3.2, 0.14, M.cream, X + 0.5, 1.6, z);
-
-  // portal
-  for (const z of [SZ + 0.14, RZ - 0.14]) {
-    box(p, 0.3, 2.95, 0.26, M.cream, X - 0.05, 1.475, z);
-    box(p, 0.34, 0.3, 0.3, M.green, X - 0.05, 0.15, z);
-  }
-  box(p, 0.24, 0.62, RZ - SZ, M.green, X - 0.05, 2.66, zm);
-  const name = tex(1024, 160, (g) => {
-    g.fillStyle = '#f5f2e8'; g.fillRect(0, 0, 1024, 160);
-    g.fillStyle = '#2f8f6a'; g.fillRect(0, 136, 1024, 24);
-    g.fillStyle = '#1d2226'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    fit(g, '夕凪坂駅', 400, 68, 520, 104);
-    fit(g, 'YUNAGIZAKA', 820, 56, 320, 52, MONO); fit(g, '朝霧電鉄', 820, 106, 300, 36);
-  });
-  turnY(plane(p, 2.9, 0.45, glow('#ffffff', 1.25, { map: name }), X - 0.175, 2.66, zm), -PI / 2);
-
-  // ticket gates
-  const green = glow('#4cff9a', 1.8), red = glow('#ff4a3a', 1.6), blue = glow('#53b8ff', 1.5);
-  [-0.05, 0.75, 1.55, 2.35].forEach((z, i) => {
-    box(p, 0.95, 0.9, 0.17, M.steelLight, X - 0.3, 0.45, z + 0.16);
-    box(p, 1.0, 0.07, 0.2, M.dark, X - 0.3, 0.935, z + 0.16);
-    box(p, 0.95, 0.14, 0.178, M.green, X - 0.3, 0.68, z + 0.16);
-    lay(plane(p, 0.14, 0.11, blue, X - 0.68, 0.975, z + 0.16));
-    turnY(plane(p, 0.09, 0.09, i === 2 ? red : green, X - 0.781, 0.8, z + 0.16), -PI / 2);
-    for (const s of [-1, 1]) box(p, 0.05, 0.28, 0.2, M.red, X - 0.25, 0.62, z + 0.16 + s * 0.185);
-  });
-}
-
-function shrineEnd(p, M) {
-  const X = X0;
-  const zm = (SZ + RZ) / 2;
-  const r = random(505);
-  // warm evening haze with a hill path behind the trees
-  const map = tex(512, 512, (g) => {
-    const grad = g.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(0.22, 'rgba(232,160,100,.9)'); grad.addColorStop(0.55, 'rgba(160,108,76,1)'); grad.addColorStop(1, 'rgba(60,46,36,1)');
-    g.fillStyle = grad; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 260; i++) blot(g, r() * 512, 150 + r() * 240, 14 + r() * 34, r() < 0.3 ? '130,100,40' : '45,55,32', 0.85);
-    g.fillStyle = '#8f8474';
-    for (let i = 0; i < 11; i++) g.fillRect(190 + i * 4, 500 - i * 18, 140 - i * 8, 13);
-    g.fillStyle = '#a5351f'; g.fillRect(222, 236, 8, 80); g.fillRect(286, 236, 8, 80); g.fillRect(204, 228, 108, 10); g.fillRect(214, 248, 88, 6);
-    for (let i = 0; i < 14; i++) blot(g, 120 + r() * 270, 300 + r() * 160, 9, '255,196,110', 0.95);
-  });
-  turnY(plane(p, RZ - SZ + 0.5, 3.2, glow('#ffffff', 0.85, { map, transparent: true, depthWrite: false }), X - 1.15, 1.6, zm), PI / 2);
-
-  // stone steps and low wall
-  box(p, 1.3, 0.02, RZ - SZ + 0.3, M.stone, X - 0.6, -0.005, zm);
-  for (let i = 0; i < 4; i++) box(p, 0.22, 0.13 * (i + 1), 1.7, M.stone, X - 0.22 - i * 0.22, 0.065 * (i + 1), zm);
-  for (const s of [-1, 1]) {
-    const z = zm + s * 1.45;
-    box(p, 0.9, 0.55, 1.1, M.stone, X - 0.55, 0.275, z);
-    box(p, 0.96, 0.06, 1.16, M.concrete, X - 0.55, 0.58, z);
-    for (let i = 0; i < 90; i++) {
-      ball(p, 0.07 + r() * 0.1, [M.leafA, M.leafA, M.leafB, M.leafC][(r() * 4) | 0], X - 0.25 - r() * 0.75, 0.68 + r() * r() * 1.3, z + (r() - 0.5) * 1.05, 7);
-    }
-    // stone lantern
-    const lz = zm + s * 1.02, lx = X + 0.22;
-    box(p, 0.34, 0.12, 0.34, M.stone, lx, 0.06, lz);
-    cyl(p, 0.075, 0.6, M.stone, lx, 0.42, lz, 8);
-    box(p, 0.3, 0.07, 0.3, M.stone, lx, 0.755, lz);
-    box(p, 0.19, 0.2, 0.19, glow('#ffb45a', 2.2), lx, 0.89, lz);
-    for (const a of [-1, 1]) for (const b of [-1, 1]) box(p, 0.045, 0.21, 0.045, M.stone, lx + a * 0.095, 0.89, lz + b * 0.095);
-    turnY(mesh(p, new T.CylinderGeometry(0.03, 0.27, 0.14, 4), M.stone, lx, 1.06, lz), PI / 4);
-    ball(p, 0.04, M.stone, lx, 1.15, lz, 8);
-    const pool = lightPool(p, 1.1, 1.1, 0xffa040, 0.3); lay(pool).position.set(lx, 0.007, lz);
-  }
-
-  // the gate itself
-  const gx = X + 0.45, z0 = zm - 1.5, z1 = zm + 1.5;
-  for (const z of [z0, z1]) {
-    cyl(p, 0.1, 2.72, M.vermilion, gx, 1.36, z, 16);
-    cyl(p, 0.14, 0.24, M.black, gx, 0.12, z, 16);
-    cyl(p, 0.115, 0.07, M.black, gx, 2.58, z, 16);
-  }
-  box(p, 0.11, 0.14, 3.42, M.vermilion, gx, 2.3, zm);
-  box(p, 0.16, 0.13, 3.7, M.vermilion, gx, 2.71, zm);
-  box(p, 0.22, 0.09, 3.9, M.black, gx, 2.82, zm);
-  for (const s of [-1, 1]) {
-    const tip = box(p, 0.22, 0.085, 0.42, M.black, gx, 2.855, zm + s * 2.02);
-    tip.rotation.x = -s * 0.2;
-  }
-  const plaque = tex(128, 192, (g) => {
-    g.fillStyle = '#17130e'; g.fillRect(0, 0, 128, 192);
-    g.strokeStyle = '#c9a24a'; g.lineWidth = 8; g.strokeRect(8, 8, 112, 176);
-    g.fillStyle = '#e8cd85'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    [...'鈴掛宮'].forEach((c, i) => fit(g, c, 64, 44 + i * 54, 80, 50));
-  });
-  box(p, 0.06, 0.36, 0.26, M.black, gx, 2.5, zm);
-  turnY(plane(p, 0.24, 0.34, mat('#ffffff', { map: plaque, roughness: 0.4 }), gx + 0.032, 2.5, zm), PI / 2);
-  // rope and paper streamers, paper lanterns
-  const straw = mat('#c2a566', { roughness: 0.9 });
-  cable(p, [gx + 0.09, 2.2, z0], [gx + 0.09, 2.2, z1], 0.08, 0.028, straw);
-  const paper = mat('#efe9da', { roughness: 0.8, side: T.DoubleSide });
-  for (const z of [zm - 0.85, zm - 0.3, zm + 0.3, zm + 0.85]) {
-    for (let k = 0; k < 3; k++) flat(turnY(plane(p, 0.06, 0.07, paper, gx + 0.11, 2.08 - k * 0.065, z + (k % 2) * 0.035), PI / 2));
-  }
-  const lamp = glow('#ff9a4a', 1.9);
-  for (const z of [z0 + 0.34, z1 - 0.34]) {
-    cyl(p, 0.11, 0.26, lamp, gx, 2.02, z, 14);
-    for (const y of [1.875, 2.165]) cyl(p, 0.075, 0.035, M.black, gx, y, z, 14);
-    cyl(p, 0.006, 0.08, M.black, gx, 2.21, z, 5);
-  }
-  // prayer-banner poles
-  const banner = tex(128, 512, (g) => {
-    g.fillStyle = '#b8321f'; g.fillRect(0, 0, 128, 512);
-    g.fillStyle = '#f3ead4'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    [...'鈴掛稲荷大祭'].forEach((c, i) => fit(g, c, 64, 52 + i * 80, 96, 74));
-  });
-  const bm = mat('#ffffff', { map: banner, roughness: 0.85, side: T.DoubleSide });
-  for (const [bx, z] of [[X + 1.05, -0.25], [X + 1.5, 3.05]]) {
-    cyl(p, 0.015, 2.1, M.wood, bx, 1.05, z - 0.17, 6);
-    railZ_(p, 0.008, 0.34, M.wood, bx, 2.07, z - 0.01, 5);
-    turnY(plane(p, 0.3, 1.2, bm, bx, 1.45, z), PI / 2);
-    box(p, 0.22, 0.09, 0.22, M.stone, bx, 0.045, z - 0.17);
-  }
-}
-
 /** Builds the structure of the lane into `root`. */
 export function buildArchitecture(root) {
   const p = group(root);
@@ -1011,6 +845,8 @@ export function buildArchitecture(root) {
   columns(p, M, N);
   railing(p, M, N);
   stationEnd(p, M);
+  viaduct(p);
+  lowerStation(p);
   shrineEnd(p, M);
   return p;
 }

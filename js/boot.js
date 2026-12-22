@@ -67,8 +67,8 @@ function makeCover(panel) {
   const line = div(`position:absolute;left:0;right:0;top:50%;height:5px;margin-top:-2.5px;background:${CREAM};box-shadow:0 0 18px 3px rgba(246,239,224,.6);opacity:0;transform:scaleX(0);`, cover);
   const mark = div(`position:relative;display:flex;flex-direction:column;align-items:center;gap:20px;color:#2b211c;opacity:0;font-family:"Noto Sans JP",sans-serif;`, cover);
   const name = div('display:flex;align-items:center;gap:22px;', mark);
-  div(`width:92px;height:92px;display:grid;place-items:center;border-radius:16px;background:${RED};color:#fff;font-weight:700;font-size:56px;line-height:1;`, name).textContent = '道';
-  div('font:700 84px/1 "Geist Mono",monospace;letter-spacing:-.03em;', name).textContent = 'kitbag';
+  div(`width:92px;height:92px;display:grid;place-items:center;border-radius:16px;background:${RED};color:#fff;font-weight:700;font-size:56px;line-height:1;`, name).textContent = 'ガ';
+  div('font:700 84px/1 "Geist Mono",monospace;letter-spacing:-.03em;', name).textContent = 'gakon';
   const word = div('font-size:24px;letter-spacing:.14em;color:#8a7a66;', mark);
   word.lang = 'ja';
   word.textContent = 'いらっしゃいませ';

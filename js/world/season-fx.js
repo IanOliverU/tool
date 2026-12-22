@@ -31,7 +31,9 @@ float fallAlpha(vec3 p, float h, float dist) {
   // under the canopy only some of it blows in
   float under = step(-0.62, p.z) * step(p.z, 2.45) * step(abs(p.x), 20.0) * (1.0 - step(3.05, p.y));
   float edge = smoothstep(0.0, 0.7, h) * smoothstep(0.0, 0.7, uBox.y - h);
-  return uOpacity * edge * smoothstep(0.35, 1.3, dist) * (1.0 - under * step(aSeed.w, uMask));
+  // none inside the station entrance past the +X end of the lane
+  float station = step(20.0, p.x) * step(p.x, 25.9) * step(-0.8, p.z) * step(p.z, 3.6) * step(p.y, 3.1);
+  return uOpacity * edge * smoothstep(0.35, 1.3, dist) * (1.0 - under * step(aSeed.w, uMask)) * (1.0 - station);
 }`;
 
 const SPRITE_VERT = `${FALL_GLSL}
@@ -281,7 +283,7 @@ function xsFor(from, to, step, rnd, jitter = 0.12) {
 }
 
 /** Blossom or leaf branches hanging from the canopy edge. */
-function garland(T, g, { map, palette, seed, count = 22, per = 16, size = 0.3, z = 2.22, emissive }) {
+function garland(T, g, { map, palette, seed, count = 22, per = 16, size = 0.3, z = 2.22, drop = 1, emissive }) {
   const rnd = random(seed);
   const cards = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial({
     map, alphaTest: 0.45, side: T.DoubleSide, roughness: 0.8, emissive: new T.Color(emissive), emissiveMap: map, emissiveIntensity: 0.5,
@@ -294,11 +296,11 @@ function garland(T, g, { map, palette, seed, count = 22, per = 16, size = 0.3, z
     const side = i % 2 ? 1 : -1;
     const x = side * (1.7 + Math.floor(i / 2) * 1.65 + rnd() * 0.5), zz = z + (rnd() - 0.5) * 0.24;
     const flip = rnd() < 0.5 ? -1 : 1, sc = 0.8 + rnd() * 0.5;
-    d.position.set(x, 0, zz); d.rotation.set(0, 0, 0); d.scale.set(flip * sc, sc, sc); d.updateMatrix();
+    d.position.set(x, 0, zz); d.rotation.set(0, 0, 0); d.scale.set(flip * sc, sc * drop, sc); d.updateMatrix();
     branches.setMatrixAt(i, d.matrix);
     for (let j = 0; j < per; j++) {
       branchCurve.getPoint(0.25 + rnd() * 0.75, pt);
-      d.position.set(x + pt.x * flip * sc + (rnd() - 0.5) * 0.24, pt.y * sc - 0.02 - rnd() * 0.22, zz + (rnd() - 0.5) * 0.3);
+      d.position.set(x + pt.x * flip * sc + (rnd() - 0.5) * 0.24, (pt.y * sc - rnd() * 0.22) * drop - 0.02, zz + (rnd() - 0.5) * 0.3);
       d.rotation.set(rnd() * 3.14, rnd() * 3.14, rnd() * 3.14);
       d.scale.setScalar(size * (0.65 + rnd() * 0.7));
       d.updateMatrix();
@@ -424,7 +426,7 @@ export function createDecor(T, { floorY = 0 } = {}) {
   // spring: sakura branches and pink paper lanterns, petals piled in the corners
   {
     const hang = mk(ROOF), floor = mk(floorY);
-    garland(T, hang, { map: leafMap(T, 'blossom'), palette: ['#ffb7c9', '#ffc9d6', '#ffa3bb', '#ffe3ea', '#ff9cb5'], seed: 5, emissive: '#7a3a4a', size: 0.34 });
+    garland(T, hang, { map: leafMap(T, 'blossom'), palette: ['#ffb7c9', '#ffc9d6', '#ffa3bb', '#ffe3ea', '#ff9cb5'], seed: 5, emissive: '#7a3a4a', per: 11, size: 0.27, drop: 0.5 }); // kept up by the roof edge, clear of the signs
     const xs = xsFor(1.55, 19, 1.25, rnd);
     lanternRow(T, hang, { z: LANTERNS_Z, y: -0.06, xs, colors: [mulColor(T, '#ff8fb0', 1.05), mulColor(T, '#ffd6e2', 1.0)], rnd, scale: 0.8 });
     litterPiles(T, floor, { map: leafMap(T, 'petal'), palette: ['#ffc2d0', '#ffd6df', '#ffaec4', '#fff0f3'], seed: 6, floorY: 0, size: 0.05 });
@@ -442,7 +444,7 @@ export function createDecor(T, { floorY = 0 } = {}) {
   // autumn: momiji branches and amber lanterns, leaves in the corners
   {
     const hang = mk(ROOF), floor = mk(floorY);
-    garland(T, hang, { map: leafMap(T, 'maple'), palette: ['#d6361c', '#ee7a1c', '#f2b52a', '#b82a18', '#e8581a'], seed: 8, emissive: '#6a2a0a', size: 0.36 });
+    garland(T, hang, { map: leafMap(T, 'maple'), palette: ['#d6361c', '#ee7a1c', '#f2b52a', '#b82a18', '#e8581a'], seed: 8, emissive: '#6a2a0a', per: 9, size: 0.25, drop: 0.45 });
     const xs = xsFor(1.55, 19, 1.25, rnd);
     lanternRow(T, hang, { z: LANTERNS_Z, y: -0.06, xs, colors: [mulColor(T, '#ff8a22', 1.2), mulColor(T, '#ffb458', 1.1)], rnd, scale: 0.85 });
     litterPiles(T, floor, { map: leafMap(T, 'mapleOne'), palette: ['#d6361c', '#ee7a1c', '#f2b52a', '#a8281a', '#c85a14'], seed: 9, floorY: 0, size: 0.085, n: 44 });

@@ -1,6 +1,6 @@
 # Credits
 
-Kitbag's own code and art, including Koko, the machine and the street, are released under the [MIT License](LICENSE). All shop names and brands in the scene are invented.
+Gakon's own code and art, including Koko, the machine and the street, are released under the [MIT License](LICENSE). All shop names and brands in the scene are invented.
 
 The parts below belong to their authors and keep their own licences. The MIT License does not cover them.
 
@@ -19,4 +19,4 @@ The background-removal model files are downloaded from staticimgly.com on first 
 
 ## A note on AGPL
 
-Because the app ships with `@imgly/background-removal`, anyone who hosts it must meet the AGPL-3.0 terms for that part, which include offering users the source of the combined work. To use Kitbag under MIT terms only, remove the BG Remover or replace the library, or buy a commercial licence from IMG.LY.
+Because the app ships with `@imgly/background-removal`, anyone who hosts it must meet the AGPL-3.0 terms for that part, which include offering users the source of the combined work. To use Gakon under MIT terms only, remove the BG Remover or replace the library, or buy a commercial licence from IMG.LY.

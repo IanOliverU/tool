@@ -294,7 +294,7 @@ export function buildShell(ctx) {
     } else {
       at(-0.06, 0.395, 0.1, 0.04, '#ece6d4', (g2, w, h) => {
         g2.fillStyle = '#1b1814'; for (let i = 0; i < 24; i++) g2.fillRect(5 + i * 2.2 + (i % 3) * 0.5, 3, 1.1 + (i % 3 === 0 ? 0.8 : 0), h - 6);
-        T_(g2, 'KITBAG UNIT 0382', w * 0.1, h * 0.88, h * 0.15, '#3a3328', MONO);
+        T_(g2, 'GAKON UNIT 0382', w * 0.1, h * 0.88, h * 0.15, '#3a3328', MONO);
       });
       at(0.1, 0.395, 0.05, 0.042, '#f0e0b8', (g2, w, h) => { T_(g2, '安全', w / 2, h * 0.33, h * 0.32, '#7b3a1c', JP, 'center'); T_(g2, 'PSE', w / 2, h * 0.72, h * 0.24, '#7b3a1c', MONO, 'center'); });
       at(-0.2, 0.395, 0.04, 0.04, '#e8b81e', (g2, w, h) => {
@@ -325,8 +325,8 @@ export function buildShell(ctx) {
     // headline block
     g.fillStyle = '#b0432c'; g.fillRect(0, 0, w, 340);
     g.fillStyle = 'rgba(242,224,184,0.9)'; g.beginPath(); g.arc(372, 340, 84, Math.PI, 0); g.fill();
-    T_('道具箱', 30, 64, 52, '#f6e9c8');
-    T_('kitbag', 26, 190, 150, '#fff6df', JP, 'left', 800, 390);
+    T_('ガコン', 30, 64, 52, '#f6e9c8');
+    T_('gakon', 26, 190, 150, '#fff6df', JP, 'left', 800, 390);
     T_('ファイルの自動販売機', 30, 292, 34, '#f6e9c8', JP, 'left', 700, 300);
     g.fillStyle = '#f6e9c8'; g.fillRect(30, 238, 70, 4);
     g.fillStyle = '#2a2420'; g.fillRect(0, 340, w, 8);
@@ -399,7 +399,7 @@ export function buildShell(ctx) {
     T_('YOUR FILE IS THE COIN', w / 2, 1408, 22, '#b0432c', MONO, 'center', 700);
     T_('画像 · 動画 · 音声 · PDF — すべてブラウザの中で', w / 2, 1452, 20, '#4a4036', JP, 'center', 600, 400);
     g.fillStyle = '#b0432c'; g.fillRect(0, 1500, w, 90);
-    T_('kitbag', w / 2, 1545, 46, '#fff6df', JP, 'center', 800);
+    T_('gakon', w / 2, 1545, 46, '#fff6df', JP, 'center', 800);
     // paper grain and wear
     for (let i = 0; i < 2200; i++) { g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(80,60,30,0.05)'; g.fillRect(rnd() * w, rnd() * h, 1.5, 1.5); }
     for (let i = 0; i < 14; i++) { g.strokeStyle = 'rgba(255,250,235,0.18)'; g.lineWidth = 1; const x = rnd() * w, y = 800 + rnd() * 700; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 60, y + rnd() * 30); g.stroke(); }

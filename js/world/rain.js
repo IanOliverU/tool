@@ -246,6 +246,7 @@ function makeParticles(T, shared) {
     if (zone < 0.3) { x = -10 + r() * 20; z = DRY_Z + r() * 5.5; }
     else if (zone < 0.88) { x = -30 + r() * 60; z = DRY_Z + Math.pow(r(), 1.2) * 20; }
     else { x = (r() < 0.5 ? -1 : 1) * (21 + r() * 12); z = -3 + r() * 11; }
+    if (x > 0 && x < 27 && z > -0.9 && z < 3.7) z += 4.6; // not through the roof of the station entrance
     pos.set([x, z], i * 2);
   }
 

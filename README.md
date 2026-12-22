@@ -1,11 +1,11 @@
-<p align="center"><img src="docs/banner.png" alt="Kitbag: a vending machine for your files" width="100%"></p>
+<p align="center"><img src="docs/banner.png" alt="Gakon: a vending machine for your files" width="100%"></p>
 
 <p align="center">
-  <a href="docs/kitbag.mp4"><img src="docs/preview.webp" alt="Kitbag preview video" width="300"></a><br>
+  <a href="docs/kitbag.mp4"><img src="docs/preview.webp" alt="Gakon preview video" width="300"></a><br>
   <a href="docs/kitbag.mp4"><b>Watch the video with sound</b></a> (38 s)
 </p>
 
-Kitbag is a set of file tools that runs **entirely in your browser**. Nothing is uploaded.
+Gakon is a set of file tools that runs **entirely in your browser**. Nothing is uploaded.
 
 | Tool | What it does |
 |---|---|
@@ -31,7 +31,7 @@ Everything is built in code from primitives and canvas textures; there are no mo
 
 | File | What it builds |
 |---|---|
-| `js/street.js` | the Kitbag machine, its screen, camera and lighting |
+| `js/street.js` | the Gakon machine, its screen, camera and lighting |
 | `js/vend.js` | what the machine's screen shows |
 | `js/show.js` | the processing animations |
 | `js/coin/` | the file going into the machine |
@@ -67,4 +67,4 @@ It also deploys as-is to GitHub Pages / Netlify / Vercel (static).
 
 ## Licence
 
-Kitbag's own code and art are [MIT](LICENSE). Bundled libraries keep their own licences, and the background remover is AGPL-3.0: see [CREDITS](CREDITS.md) before hosting it.
+Gakon's own code and art are [MIT](LICENSE). Bundled libraries keep their own licences, and the background remover is AGPL-3.0: see [CREDITS](CREDITS.md) before hosting it.

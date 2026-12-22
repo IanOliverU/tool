@@ -36,7 +36,7 @@ async function route() {
   if (!t) return home();
   clearInterval(typer);
   dialog.hidden = true;
-  document.title = `${t.name} — Kitbag`;
+  document.title = `${t.name} — Gakon`;
   try {
     const cfg = await t.load();
     if (location.hash.replace(/^#\/?/, '') !== id) return; // navigated away meanwhile
@@ -52,11 +52,11 @@ async function route() {
 }
 
 function home() {
-  document.title = 'Kitbag — background remover, image, audio & video converters';
+  document.title = 'Gakon — background remover, image, audio & video converters';
   if (vend) { vend.close(); dialog.hidden = true; return; }
   view.append(
-    el('p', { class: 'home-sub jp' }, 'ひとつの袋、いろんな道具。'),
-    el('h1', { class: 'home-title' }, 'One bag, every little tool.'),
+    el('p', { class: 'home-sub jp' }, 'ひとつの箱、いろんな道具。'),
+    el('h1', { class: 'home-title' }, 'One box, every little tool.'),
     el('p', { class: 'mood' }, 'private by design — files are processed on your device'),
     el('div', { class: 'cards' }, TOOLS.map((t, i) => el('a', { class: 'card', href: `#/${t.id}` },
       el('i', {}, String(i + 1).padStart(2, '0')), el('b', {}, t.name), el('em', {}, t.jp), el('span', {}, t.blurb)))),
@@ -145,8 +145,18 @@ try {
   // one frame first, so this step is on screen before the first render blocks
   await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 500); });
   stage(2);
+  try { sessionStorage.removeItem('kitbag-retry'); } catch { /* private mode */ }
 } catch (e) {
   console.warn('3D street unavailable, using the flat page', e);
+  // a file that did not arrive (a busy server, a dropped connection) is worth one more try; a browser only retries by reloading
+  let again = false;
+  try {
+    if (/fetch|import/i.test(e?.message) && !sessionStorage.getItem('kitbag-retry')) {
+      sessionStorage.setItem('kitbag-retry', '1');
+      again = true; // only once the mark is down, or it could reload for ever
+    }
+  } catch { /* private mode */ }
+  if (again) setTimeout(() => location.reload(), 1500);
 }
 
 addEventListener('hashchange', route);

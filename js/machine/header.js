@@ -32,14 +32,16 @@ export function buildHeader(ctx) {
     const ivory = '#fbf1dc';
     // simple: the kanji badge and the name, centred
     g.font = `900 ${h * 0.66}px ${JP}`;
-    const nameW = Math.min(w * 0.5, g.measureText('kitbag').width);
+    const nameW = Math.min(w * 0.5, g.measureText('gakon').width);
     const bs = h * 0.58, gap = h * 0.2, total = bs + gap + nameW;
     const bx = (w - total) / 2, by = (h - bs) / 2;
     g.fillStyle = ivory; g.beginPath(); g.roundRect(bx, by, bs, bs, bs * 0.16); g.fill();
     g.font = `900 ${bs * 0.78}px ${JP}`; g.fillStyle = '#a93a24'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('道', bx + bs / 2, by + bs * 0.54);
+    g.fillText('ガ', bx + bs / 2, by + bs * 0.54);
     g.font = `900 ${h * 0.66}px ${JP}`; g.fillStyle = '#fffaf0'; g.textAlign = 'left';
-    g.fillText('kitbag', bx + bs + gap, h * 0.53, nameW);
+    // centre the body of the letters on the badge: the g's tail hangs below and must not count
+    g.textBaseline = 'alphabetic';
+    g.fillText('gakon', bx + bs + gap, h * 0.5 + g.measureText('aon').actualBoundingBoxAscent / 2, nameW);
     // soft vignette so the edges sit a little darker than the middle
     const vg = g.createLinearGradient(0, 0, w, 0);
     vg.addColorStop(0, 'rgba(40,6,0,0.28)'); vg.addColorStop(0.08, 'rgba(40,6,0,0)');

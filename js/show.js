@@ -443,7 +443,7 @@ function record(picture, ext) {
     g.fillStyle = '#c8472f'; g.fillRect(164, 164, 184, 184);
     if (art) cover(g, art, 164, 164, 184, 184);
     g.restore();
-    if (!art) { words(g, ext, 256, 214, 130, 38, '#f6efdf'); words(g, 'KITBAG', 256, 302, 110, 22, '#f6efdf'); }
+    if (!art) { words(g, ext, 256, 214, 130, 38, '#f6efdf'); words(g, 'GAKON', 256, 302, 110, 22, '#f6efdf'); }
     else { g.fillStyle = '#f2e8cd'; g.fillRect(196, 300, 120, 30); words(g, ext, 256, 316, 110, 24); }
     g.strokeStyle = '#c0a263'; g.lineWidth = 4; g.beginPath(); g.arc(256, 256, 93, 0, 7); g.stroke();
     g.fillStyle = '#100d0c'; g.beginPath(); g.arc(256, 256, 8, 0, 7); g.fill();

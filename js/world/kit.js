@@ -13,7 +13,7 @@ export const LAYOUT = {
   railZ: 3.4,               // open side: railing here, the city lies beyond it and below
   roofY: 3.05,              // underside of the canopy
   roofZ0: -0.62, roofZ1: 2.45, // canopy covers this; beyond it the low sun gets in
-  // keep these clear: the Kitbag machine, and the spot the camera stands in
+  // keep these clear: the Gakon machine, and the spot the camera stands in
   machine: { x0: -0.82, x1: 0.82, z0: -0.62, z1: 0.8 },
   camera: { x0: -1.0, x1: 1.0, z0: 1.0, z1: 3.3 },
   vendingX: 1.6,            // the two neighbouring vending machines are centred at ±vendingX

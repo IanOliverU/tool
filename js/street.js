@@ -1,4 +1,4 @@
-// The Kitbag street: you stand in front of a vending machine on a lane beside a Japanese station.
+// The Gakon street: you stand in front of a vending machine on a lane beside a Japanese station.
 // The machine, camera and screen live here; the world around them is built by the modules in ./world/.
 // Everything is made from primitives and canvas textures. You can turn all the way round, left or right.
 import * as T from '../vendor/three.js';
@@ -102,7 +102,7 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
   buildDetail(world); await breathe();
   bake(world); await breathe();
 
-  /* ---------- the Kitbag machine ---------- */
+  /* ---------- the Gakon machine ---------- */
   // built like its neighbours: a square cabinet, lit header, steel trim and printed labels
   const enamel = std(0xded7c6, { roughness: 0.34, metalness: 0.2 });
   const dark = std(0x141210, { roughness: 0.35 });
@@ -212,6 +212,9 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
   const view = { yaw: 0, want: 0, home: 0, k: 0, cy: SCREEN.y, half: 0.41 };
   const TURN = Math.PI * 2;
   const SHOTS = { screen: { cy: SCREEN.y, half: 0.41 }, tray: { cy: 0.95, half: 0.68 }, spin: { cy: 1.19, half: 0.64 } };
+  // scroll zoom in the lane view: q is 1/zoom, pan is how far the frame has moved toward the pointer (part of the window)
+  const MAX_ZOOM = 3.5;
+  const zoom = { q: 1, x: 0, y: 0, to: { q: 1, x: 0, y: 0 } };
   let mode = 'street';
   try { post = createPost(renderer, scene, camera); } catch (e) { console.warn('postprocessing unavailable', e); }
   let shake = 0;
@@ -226,7 +229,8 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
     // far enough that the shot fits both across and down
     const tan = tanHalf;
     const room = Math.max(0.3, (innerHeight - TOP - 16 - covered() - guide()) / innerHeight);
-    camera.setViewOffset(innerWidth, innerHeight, 0, (covered() + guide() - TOP) / 2, innerWidth, innerHeight);
+    const z = 1 / zoom.q;
+    camera.setViewOffset(innerWidth, innerHeight, z * zoom.x * innerWidth, z * ((covered() + guide() - TOP) / 2 + zoom.y * innerHeight), innerWidth, innerHeight);
     const d = Math.max((covered() ? 1.05 : view.half) / (tan * room), 0.66 / (tan * camera.aspect));
     camera.position.set(0, T.MathUtils.lerp(1.45, view.cy, k), T.MathUtils.lerp(2.7, SCREEN.z + d, k));
     // Blend from the lane view to the close shot as seen facing the machine, then turn that about the camera,
@@ -235,7 +239,7 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
     aim.set(0, 1.14, 0).lerp(near.set(0, view.cy, SCREEN.z), k).sub(camera.position);
     aim.set(aim.x * cos - aim.z * sin, aim.y, aim.x * sin + aim.z * cos).add(camera.position);
     camera.lookAt(aim);
-    const wide = Math.min(100, 2 * T.MathUtils.radToDeg(Math.atan(tanHalf * (1 + 0.05 * (1 - k)))));
+    const wide = Math.min(100, 2 * T.MathUtils.radToDeg(Math.atan(tanHalf * (1 + 0.05 * (1 - k)) * zoom.q)));
     if (Math.abs(camera.fov - wide) > 0.01) { camera.fov = wide; camera.updateProjectionMatrix(); }
     if (shake > 0.01) { camera.position.y += Math.sin(performance.now() / 18) * 0.012 * shake; shake *= 0.86; }
   }
@@ -291,7 +295,31 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
     return ray.intersectObjects(picks, false)[0]?.object.userData.pick || null;
   };
   let drag = null;
+  // two fingers on the lane pinch to zoom; the fingers down on the canvas, and the spread and middle of the pair
+  const touches = new Map();
+  let pinch = null;
+  const spread = () => {
+    const [a, b] = [...touches.values()];
+    return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+  const lift = (e) => {
+    touches.delete(e.pointerId);
+    if (!pinch) return false;
+    if (!touches.size) pinch = null; // the finger left behind neither turns nor taps
+    return true;
+  };
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' && !drag?.shelf) {
+      if (e.isPrimary) { touches.clear(); pinch = null; } // nothing can be left over from an earlier touch
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch || (touches.size === 2 && mode === 'street')) {
+        pinch = spread();
+        drag = null;
+        canvas.setPointerCapture(e.pointerId);
+        pickup.hover(null);
+        return;
+      }
+    }
     if (drag?.shelf && e.pointerId !== drag.pointer) return; // a second finger does not steal the file
     const p = pickAt(e); // also aims `ray`
     const shelf = e.button === 0 && !p?.pon && !p?.slot && pickup.down(ray, { touch: e.pointerType === 'touch' });
@@ -300,6 +328,17 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
     if (shelf) canvas.style.cursor = 'grabbing';
   });
   canvas.addEventListener('pointermove', (e) => {
+    const finger = touches.get(e.pointerId);
+    if (finger) { finger.x = e.clientX; finger.y = e.clientY; }
+    if (pinch) {
+      if (!finger || touches.size < 2 || mode !== 'street') return;
+      const now = spread();
+      // the middle of the two fingers drags the picture; their spread zooms about it
+      zoomBy(1, (pinch.x - now.x) / innerWidth, (pinch.y - now.y) / innerHeight, true);
+      zoomBy(now.d / pinch.d, now.x / innerWidth - 0.5, now.y / innerHeight - 0.5);
+      pinch = now;
+      return;
+    }
     if (drag?.shelf) { // a file in the tray takes priority over looking around
       if (e.pointerId !== drag.pointer) return;
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > (e.pointerType === 'touch' ? 9 : 4)) drag.moved = true;
@@ -308,17 +347,18 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
     }
     if (drag) {
       if (Math.abs(e.clientX - drag.x) > 6) drag.moved = true;
-      if (drag.moved && mode === 'street') view.want = drag.yaw + ((e.clientX - drag.x) / innerWidth) * -2.2;
+      if (drag.moved && mode === 'street') view.want = drag.yaw + ((e.clientX - drag.x) / innerWidth) * -2.2 * zoom.to.q; // finer when zoomed in
     }
     const p = pickAt(e);
     const id = !drag && !p?.pon && !p?.slot ? pickup.hit(ray) : (pickup.hover(null), null);
     canvas.style.cursor = drag?.moved ? 'grabbing' : p ? 'pointer' : 'grab'; // the files are taken hold of, not clicked
   });
-  const letGo = (e) => { if (drag && e.pointerId === drag.pointer) { pickup.cancel(); drag = null; canvas.style.cursor = 'grab'; } };
+  const letGo = (e) => { if (lift(e)) return; if (drag && e.pointerId === drag.pointer) { pickup.cancel(); drag = null; canvas.style.cursor = 'grab'; } };
   canvas.addEventListener('pointercancel', letGo);
   canvas.addEventListener('lostpointercapture', letGo); // after a normal release there is nothing left to drop
   canvas.addEventListener('pointerleave', () => pickup.hover(null));
   canvas.addEventListener('pointerup', (e) => {
+    if (lift(e)) return;
     if (drag?.shelf) {
       if (e.pointerId !== drag.pointer) return;
       drag = null;
@@ -336,10 +376,34 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
     const id = pickup.hit(ray);
     if (id) onShelf?.(id);
   });
+  /** Zooms by `factor`, keeping whatever is at (sx, sy) where it is (both measured from the centre, as parts of the window).
+      With `slide`, (sx, sy) is instead how far to move the frame, in parts of the window as seen. */
+  function zoomBy(factor, sx = 0, sy = 0, slide = false) {
+    const to = zoom.to;
+    const q = T.MathUtils.clamp(to.q / factor, 1 / MAX_ZOOM, 1);
+    const room = (1 - q) / 2; // the frame never leaves what the unzoomed view shows
+    const by = slide ? to.q : to.q - q;
+    to.x = T.MathUtils.clamp(to.x + sx * by, -room, room);
+    to.y = T.MathUtils.clamp(to.y + sy * by, -room, room);
+    to.q = q;
+  }
+  const unzoom = () => Object.assign(zoom.to, { q: 1, x: 0, y: 0 });
+  addEventListener('wheel', (e) => {
+    // only over the lane and the machine's screen: the pick-up tray, menus and a scrolling docked panel keep the wheel
+    const onScreen = e.target instanceof Node && panel.contains(e.target) && panel.scrollHeight <= panel.clientHeight + 1;
+    if (mode !== 'street' || (e.target !== canvas && !onScreen)) return;
+    e.preventDefault(); // also stops a trackpad pinch from zooming the whole page
+    const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1);
+    zoomBy(Math.exp(-T.MathUtils.clamp(px, -240, 240) * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5);
+  }, { passive: false });
   addEventListener('keydown', (e) => {
-    if (mode !== 'street' || e.target.closest?.('input, select, textarea')) return;
-    if (e.key === 'ArrowLeft') view.want -= 0.25;
-    if (e.key === 'ArrowRight') view.want += 0.25;
+    if (mode !== 'street' || e.target.closest?.('input, select, textarea, dialog')) return;
+    if (e.key === 'ArrowLeft') view.want -= 0.25 * zoom.to.q;
+    if (e.key === 'ArrowRight') view.want += 0.25 * zoom.to.q;
+    if (e.ctrlKey || e.metaKey) return; // the browser's own page zoom
+    if (e.key === '+' || e.key === '=') zoomBy(1.25);
+    if (e.key === '-') zoomBy(0.8);
+    if (e.key === '0') unzoom();
   });
 
   /* ---------- tweens ---------- */
@@ -408,6 +472,9 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
     const shot = covered() ? { cy: 1.1 } : SHOTS[mode] || SHOTS.screen;
     shot.half ??= view.half;
     view.yaw += (view.want - view.yaw) * Math.min(1, 0.12 * step);
+    if (mode !== 'street') unzoom(); // using the screen always starts from the normal view
+    const zk = reduce ? 1 : Math.min(1, 0.16 * step);
+    for (const key of ['q', 'x', 'y']) zoom[key] += (zoom.to[key] - zoom[key]) * zk;
     view.k += ((mode === 'street' ? 0 : 1) - view.k) * ease;
     view.cy += (shot.cy - view.cy) * ease;
     view.half += (shot.half - view.half) * ease;
