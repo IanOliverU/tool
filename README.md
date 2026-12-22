@@ -64,3 +64,7 @@ It also deploys as-is to GitHub Pages / Netlify / Vercel (static).
 - `vendor/imgly/index.js` — `@imgly/background-removal` 1.5.8 bundled with esbuild. Model files download from staticimgly.com on first use.
 - ffmpeg.wasm runs single-threaded so no special COOP/COEP headers are needed; long videos are slow.
 - Fonts (Geist Mono) load from Google Fonts with a system-monospace fallback.
+
+## Licence
+
+Kitbag's own code and art are [MIT](LICENSE). Bundled libraries keep their own licences, and the background remover is AGPL-3.0: see [CREDITS](CREDITS.md) before hosting it.
