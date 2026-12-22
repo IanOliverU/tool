@@ -7,6 +7,7 @@
 // (things that overlap rest on one another). Everything sleeps when still, so an idle tray costs nothing.
 // Each thing is one mesh with one canvas, shadows are one instanced mesh, and shading is painted in: no lights.
 import { TRAY } from '../machine/layout.js';
+import { audioBus } from '../sounds.js';
 
 const JP = '"Noto Sans JP", "Yu Gothic", sans-serif';
 const MONO = '"Geist Mono", ui-monospace, monospace';
@@ -491,7 +492,8 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
   let pending = null;         // the thing that just fell in, before its file has been kept
   let hovered = null, held = null, awake = false, since = 0, last = 0, spare = 0, loaded = false, plate = null, plateText = '';
 
-  const scaleFor = () => (records.length <= 3 ? 1.24 : records.length <= 7 ? 1.12 : records.length <= 12 ? 0.98 : 0.86);
+  // sized so the things together take up about two thirds of the bed: room to lie flat and be pushed about
+  const scaleFor = () => Math.max(0.66, Math.min(1.2, Math.sqrt(0.155 / (0.0198 * Math.max(1, records.length)))));
   const saved = () => { try { return JSON.parse(localStorage.getItem(POS_KEY)) || {}; } catch { return {}; } };
   function remember() {
     if (!heap.length) return;
@@ -537,7 +539,7 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
   }
 
   function spawn(record, img) {
-    const b = { u: 0, v: DEEP / 2, a: 0, du: 0, dv: 0, da: 0, h: 0, vh: 0, rest: 0, floor: 0, on: new Set(), strain: new Map(), tu: 0, tv: 0, lu: 0, lv: 0, wu: 0, wv: 0, air: 0, pts: [], s: scaleFor(), lift: 0, still: 0, asleep: false, gone: false, onHit: null, settled: null };
+    const b = { u: 0, v: DEEP / 2, a: 0, du: 0, dv: 0, da: 0, h: 0, vh: 0, rest: 0, floor: 0, on: new Set(), strain: new Map(), tu: 0, tv: 0, lu: 0, lv: 0, wu: 0, wv: 0, air: 0, pu: 0, pv: 0, pa: 0, ph: 0, give: 0, pts: [], s: scaleFor(), lift: 0, still: 0, asleep: false, gone: false, onHit: null, settled: null };
     dress(b, record, img);
     weigh(b); world(b);
     heap.push(b);
@@ -550,8 +552,9 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
      or rests on it (they don't): b.on holds what it rests on. It lies flat while its middle is over the support,
      and tips down off the edge once it is not. */
   const RECT = (w, d) => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
-  const SLOP = 0.0006, TALLEST = 0.062;
+  const SLOP = 0.0006, TALLEST = 0.062, PACE = 6, GIVE = 0.028;
   const thin = () => (heap.length > 12 ? 0.6 : 1);
+  const squeeze = (h) => (h < 0.04 ? h : 0.04 + (TALLEST - 0.04) * (1 - Math.exp((0.04 - h) / (TALLEST - 0.04))));
   const thick = (b) => b.size[2] * b.s * thin();
 
   /** The outline in bed coordinates, and the mass that goes with it. */
@@ -626,7 +629,7 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
   }
   const apart = (p, q) => { p.on.delete(q); q.on.delete(p); };
 
-  const inverse = (b) => (b.asleep ? [0, 0] : held?.body === b ? [1 / (b.m * 3), 1 / (b.I * 3)] : [1 / b.m, 1 / b.I]);
+  const inverse = (b) => (b.asleep ? [0, 0] : held?.body === b ? [1 / (b.m * 25), 1 / (b.I * 8)] : [1 / b.m, 1 / b.I]);
   const speedOf = (b) => Math.hypot(b.du, b.dv) + Math.abs(b.da) * b.rad * 0.5;
 
   /** Where each thing lies in height, worked out from the bottom of the heap upwards. */
@@ -637,7 +640,7 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
     for (const o of b.on) {
       if (o.gone || !heap.includes(o)) { b.on.delete(o); dropped = true; continue; }
       level(o, done);
-      const top = Math.min(TALLEST, o.h + thick(o));
+      const top = squeeze(o.h + thick(o));
       let h = top, f = top, tu = 0, tv = 0;
       if (!inside(o.pts, b.u, b.v)) {
         // the nearest point of the support's edge: the thing leans on it and reaches down to the bed
@@ -659,31 +662,34 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
     b.rest = rest; b.floor = floor; b.lu = lu; b.lv = lv;
   }
 
-  /** The hand: pulls the point it took hold of after the pointer, so the rest swings behind it. */
+  /** The hand: keeps the point it took hold of on the pointer, so the rest swings round behind it. */
   function carry(b, dt) {
     const c = Math.cos(b.a), s = Math.sin(b.a), [gx, gy] = held.grip;
     const rx = (gx * c - gy * s) * b.s, ry = (gx * s + gy * c) * b.s;
-    let wantX = (held.u - (b.u + rx)) * 22, wantY = (held.v - (b.v + ry)) * 22;
+    // the pointer's own movement, plus whatever is still to be made up
+    let wantX = held.vu + (held.x - (b.u + rx)) * 45, wantY = held.vv + (held.y - (b.v + ry)) * 45;
     const fast = Math.hypot(wantX, wantY);
-    if (fast > 1.3) { wantX *= 1.3 / fast; wantY *= 1.3 / fast; }
+    if (fast > PACE) { wantX *= PACE / fast; wantY *= PACE / fast; }
     b.dv -= 1.4 * dt; // its own weight on the slope: the far side hangs towards the front
     const im = 1 / b.m, ii = 1 / b.I;
     const k11 = im + ry * ry * ii, k22 = im + rx * rx * ii, k12 = -rx * ry * ii, det = k11 * k22 - k12 * k12;
-    const dx = wantX - (b.du - b.da * ry), dy = wantY - (b.dv + b.da * rx), q = Math.min(1, dt * 28);
+    const dx = wantX - (b.du - b.da * ry), dy = wantY - (b.dv + b.da * rx), q = Math.min(1, dt * 72);
     const jx = ((k22 * dx - k12 * dy) / det) * q, jy = ((k11 * dy - k12 * dx) / det) * q;
     b.du += jx * im; b.dv += jy * im; b.da += (rx * jy - ry * jx) * ii;
-    b.da = Math.max(-9, Math.min(9, b.da * Math.exp(-4 * dt)));
+    b.da = Math.max(-9, Math.min(9, b.da * Math.exp(-5 * dt)));
   }
 
   /** Impulses and push-out against the four walls. */
-  function walls(b, bounce = 0.25) {
-    for (const [nx, ny, limit] of [[1, 0, -HALF], [-1, 0, -HALF], [0, 1, 0], [0, -1, -DEEP]]) {
+  function walls(b, bounce = 0.42) {
+    const W = HALF + b.give, front = -b.give, back = DEEP + b.give;
+    for (const [nx, ny, limit] of [[1, 0, -W], [-1, 0, -W], [0, 1, front], [0, -1, -back]]) {
       world(b);
       let worst = 0, px = 0, py = 0;
       for (const [x, y] of b.pts) { const d = limit - (x * nx + y * ny); if (d > worst) { worst = d; px = x; py = y; } }
       if (!worst) continue;
       const rx = px - b.u, ry = py - b.v, rn = rx * ny - ry * nx, k = 1 / b.m + (rn * rn) / b.I;
       const vn = (b.du - b.da * ry) * nx + (b.dv + b.da * rx) * ny;
+      if (vn < -0.12) knock(-vn * 0.8);
       if (vn < 0) { const j = (-(1 + bounce) * vn) / k; b.du += (j * nx) / b.m; b.dv += (j * ny) / b.m; b.da += (j * rn) / b.I; }
       const push = worst / k;
       b.u += (push * nx) / b.m; b.v += (push * ny) / b.m; b.a += (push * rn) / b.I;
@@ -691,16 +697,53 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
     // whatever the turning left over: nothing ever goes through a wall
     world(b);
     const us = b.pts.map((p) => p[0]), vs = b.pts.map((p) => p[1]);
-    const mu = Math.max(0, -HALF - Math.min(...us)) - Math.max(0, Math.max(...us) - HALF);
-    const mv = Math.max(0, -Math.min(...vs)) - Math.max(0, Math.max(...vs) - DEEP);
+    const mu = Math.max(0, -W - Math.min(...us)) - Math.max(0, Math.max(...us) - W);
+    const mv = Math.max(0, front - Math.min(...vs)) - Math.max(0, Math.max(...vs) - back);
     if (mu || mv) { b.u += mu; b.v += mv; world(b); }
+  }
+
+  /** How much of p is hidden under things lying higher than it, 0..1. */
+  function covered(p) {
+    const over = heap.filter((o) => o !== p && o.h > p.h + 0.001 && Math.hypot(o.u - p.u, o.v - p.v) < o.rad + p.rad);
+    if (!over.length) return { part: 0, over };
+    const c = Math.cos(p.a), s = Math.sin(p.a), w = p.size[0] * p.s, d = p.size[1] * p.s;
+    let hid = 0;
+    for (let i = 0; i < 25; i++) {
+      const x = ((i % 5) / 5 - 0.4) * w, y = (((i / 5) | 0) / 5 - 0.4) * d;
+      const u = p.u + x * c - y * s, v = p.v + x * s + y * c;
+      if (over.some((o) => inside(o.pts, u, v))) hid++;
+    }
+    return { part: hid / 25, over };
+  }
+  /** Left alone, the pile opens out: whatever hides too much of something else slides off it, while there is room. */
+  function spread(dt) {
+    let busy = false;
+    for (const b of heap) world(b);
+    for (const p of heap) {
+      const { part, over } = covered(p);
+      if (part <= 0.32) continue;
+      for (const o of over) {
+        let x = o.u - p.u, y = (o.v - p.v) * 1.3;
+        // the way out is along the bed when the wall is in the way
+        if (Math.abs(o.u) > HALF - 0.09 && x * o.u > 0) x = -x * 0.3;
+        if ((o.v < 0.08 && y < 0) || (o.v > DEEP - 0.08 && y > 0)) y = -y * 0.3;
+        if (Math.hypot(x, y) < 0.004) x = p.u > 0 ? -1 : 1;
+        const l = Math.hypot(x, y), go = 0.2 * dt;
+        o.u += (x / l) * go; o.v += (y / l) * go;
+        p.u -= (x / l) * go * 0.35; p.v -= (y / l) * go * 0.35;
+        wake(o); wake(p); walls(o); walls(p);
+        busy = true;
+      }
+    }
+    return busy;
   }
 
   function step(dt) {
     since += dt;
-    const late = since > 4 && !held; // whatever is still fidgeting after this is put to sleep
-    for (const b of heap) { weigh(b); world(b); }
+    const late = since > 5 && !held; // whatever is still fidgeting after this is put to sleep
+    for (const b of heap) { if (b !== held?.body && b.give) { b.give = b.give < 0.0004 ? 0 : b.give * Math.exp(-14 * dt); wake(b); } weigh(b); world(b); b.pu = b.u; b.pv = b.v; b.pa = b.a; b.ph = b.h; }
     const hand = held?.body;
+    const tidying = !held && since < 2.4 && heap.length > 1 && spread(dt);
 
     // who touches whom: side by side (a contact) or one on the other
     const contacts = [];
@@ -712,7 +755,7 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
         if (!m) { apart(p, q); hand?.strain.delete(p === hand ? q : p); continue; }
         if (restsOn(p, q) || restsOn(q, p)) continue; // the same stack: one carries the other
         // nothing sliding sideways gets this deep in one step: one of them has come down onto the other
-        if (m.depth > 0.012) {
+        if (m.depth > (p === hand || q === hand ? 0.018 : 0.012)) {
           const upper = p === hand || (q !== hand && p.h >= q.h) ? p : q;
           climb(upper, upper === p ? q : p);
           continue;
@@ -736,9 +779,9 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
     for (const b of heap) {
       if (b === hand) { carry(b, dt); continue; }
       if (b.asleep || b.h > b.rest + 0.002) continue; // no friction in the air
-      const drag = Math.exp(-2.2 * dt);
+      const drag = Math.exp(-0.8 * dt);
       b.du *= drag; b.dv *= drag; b.da *= drag;
-      const v = Math.hypot(b.du, b.dv), left = Math.max(0, v - 0.75 * dt);
+      const v = Math.hypot(b.du, b.dv), left = Math.max(0, v - 0.55 * dt);
       if (v) { b.du *= left / v; b.dv *= left / v; }
       b.da = Math.sign(b.da) * Math.max(0, Math.abs(b.da) - 5 * dt);
     }
@@ -772,7 +815,7 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
 
     // positions, then push apart what still overlaps
     for (const b of heap) if (!b.asleep) { b.u += b.du * dt; b.v += b.dv * dt; b.a += b.da * dt; }
-    for (let n = 0; n < 4; n++) {
+    for (let n = 0; n < 6; n++) {
       for (const { p, q } of contacts) {
         if (restsOn(p, q) || restsOn(q, p)) continue;
         world(p); world(q);
@@ -782,7 +825,7 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
         if (!ip && !iq) continue;
         const x = m.points.reduce((s, o) => s + o[0], 0) / m.points.length, y = m.points.reduce((s, o) => s + o[1], 0) / m.points.length;
         const an = (x - p.u) * m.ny - (y - p.v) * m.nx, bn = (x - q.u) * m.ny - (y - q.v) * m.nx;
-        const push = ((m.depth - SLOP) * 0.7) / (ip + iq + an * an * iip + bn * bn * iiq);
+        const push = ((m.depth - SLOP) * 0.8) / (ip + iq + an * an * iip + bn * bn * iiq);
         p.u -= m.nx * push * ip; p.v -= m.ny * push * ip; p.a -= an * push * iip;
         q.u += m.nx * push * iq; q.v += m.ny * push * iq; q.a += bn * push * iiq;
       }
@@ -794,15 +837,16 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
     for (const { p, q, closing } of contacts) {
       if (restsOn(p, q) || restsOn(q, p)) continue;
       const m = collide(p, q);
+      if (closing > 0.1) knock(closing);
       if (p === hand || q === hand) {
-        const other = p === hand ? q : p;
-        const time = (hand.strain.get(other) || 0) + dt;
-        hand.strain.set(other, time);
-        // a nudge shoves it; keep pushing, or press into something wedged, and the held thing mounts it
-        if (time > 0.55 || (m && m.depth > 0.008)) climb(hand, other);
+        // it shoves whatever will move; only what is jammed (still overlapping after the push) gets ridden over
+        const other = p === hand ? q : p, deep = m ? m.depth : 0;
+        const strain = Math.max(0, (hand.strain.get(other) || 0) + (deep > 0.0045 ? dt : -dt * 0.5));
+        hand.strain.set(other, strain);
+        if (strain > 0.08 || deep > 0.012) climb(hand, other);
       } else {
         const fast = speedOf(p) > speedOf(q) ? p : q, slow = fast === p ? q : p;
-        if (closing > 0.75 && speedOf(fast) > 0.5) { climb(fast, slow); fast.vh = 0.16; }
+        if (closing > 1.15 && speedOf(fast) > 0.8) { climb(fast, slow); fast.vh = 0.16; }
         else if (m && m.depth > 0.007) climb(heap.indexOf(p) > heap.indexOf(q) ? p : q, heap.indexOf(p) > heap.indexOf(q) ? q : p);
       }
     }
@@ -820,7 +864,7 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
           b.du += (o.du - b.du) * q; b.dv += (o.dv - b.dv) * q; b.da += (o.da - b.da) * q * 0.5;
         }
       }
-      if (b.h < b.rest) { b.h = Math.min(b.rest, b.h + dt * 0.3); b.vh = Math.max(0, b.vh); }
+      if (b.h < b.rest) { b.h = Math.min(b.rest, b.h + dt * Math.max(0.05, (b.rest - b.h) * 16)); b.vh = Math.max(0, b.vh); }
       else if (b.h > b.rest || b.vh) {
         b.vh -= G * dt;
         b.h += b.vh * dt;
@@ -828,6 +872,7 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
           const power = -b.vh;
           b.h = b.rest;
           if (power > 0.14) {
+            knock(power * 0.7);
             b.vh = power * 0.28;
             b.onHit?.(Math.min(1, power / 0.7));
             b.du += (Math.random() - 0.5) * power * 0.25; b.da += (Math.random() - 0.5) * power * 4;
@@ -845,7 +890,7 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
       if (b === hand) { moving = true; continue; }
       const quiet = Math.hypot(b.du, b.dv) < 0.008 && Math.abs(b.da) < 0.07 && Math.abs(b.h - b.rest) < 0.0006 && Math.abs(b.vh) < 0.02 && Math.abs(b.tu - b.lu) + Math.abs(b.tv - b.lv) < 0.015;
       b.still = quiet ? b.still + dt : 0;
-      if (b.still > 0.3 || late) {
+      if ((b.still > 0.3 && !tidying) || late) {
         b.asleep = true; b.du = b.dv = b.da = b.vh = 0; b.tu = b.lu; b.tv = b.lv; b.h = b.rest; b.onHit = null;
         b.settled?.(); b.settled = null;
       } else moving = true;
@@ -859,16 +904,19 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
   }
 
   const spinQ = new T.Quaternion(), tipQ = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), axis = new T.Vector3();
+  /** How high the thing is drawn. In the hand it floats just clear, and does not jump when it mounts something low. */
+  const height = (b, h = b.h) => (held?.body === b ? Math.max(h + b.air * 0.3, b.air) : h + b.air);
   function pose(dt) {
+    const t = awake ? Math.max(0, Math.min(1, spare / STEP)) : 1;
     let count = 0, easing = false;
     const k = dt ? Math.min(1, dt * 14) : 1;
     heap.forEach((b, i) => {
-      const hand = held?.body === b;
-      const want = hovered === b && !held ? 1 : 0, size = scaleFor();
+      const hand = held?.body === b, pressed = hand || held?.take === b;
+      const want = hovered === b && !held?.body ? 1 : hand ? 0.6 : 0, size = scaleFor();
       b.lift += (want - b.lift) * k;
       b.s += (size - b.s) * k;
       if (Math.abs(size - b.s) > 0.003) wake(b); // the others arrived or left: it grows or shrinks
-      b.air += ((hand ? 0.02 : 0) - b.air) * k;
+      b.air += ((pressed ? 0.022 : 0) - b.air) * (dt ? Math.min(1, dt * 26) : 1);
       if (hand) {
         // hangs from the grip, and leans into the way it is being moved
         const c = Math.cos(b.a), s = Math.sin(b.a), [gx, gy] = held.grip;
@@ -876,21 +924,25 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
         const tv = Math.max(-0.2, Math.min(0.2, -(gx * s + gy * c) * b.s * 2.4 - b.dv * 0.12));
         b.tu += (tu - b.tu) * k * 0.6; b.tv += (tv - b.tv) * k * 0.6;
       }
-      if (Math.abs(want - b.lift) > 0.01 || Math.abs(size - b.s) > 0.003 || (!hand && b.air > 0.0008)) easing = true;
+      if (Math.abs(want - b.lift) > 0.01 || Math.abs(size - b.s) > 0.003 || (!pressed && b.air > 0.0008) || (pressed && b.air < 0.021)) easing = true;
       const angle = Math.min(0.7, Math.hypot(b.tu, b.tv));
-      spinQ.setFromAxisAngle(UP, b.a);
+      // drawn between the last two steps, so motion is even at any refresh rate
+      const mix = b.asleep ? 1 : t, u = b.pu + (b.u - b.pu) * mix, v = b.pv + (b.v - b.pv) * mix;
+      const a = b.pa + (b.a - b.pa) * mix, h = b.ph + (b.h - b.ph) * mix;
+      b.mesh.material.color.setHex(0xe4dccd).multiplyScalar(1 + Math.max(0, b.lift) * 0.2);
+      spinQ.setFromAxisAngle(UP, a);
       if (angle > 1e-4) {
         axis.set(-b.tv, 0, -b.tu).normalize(); // tips so that the (tu, tv) side goes down
         b.mesh.quaternion.copy(tipQ.setFromAxisAngle(axis, angle)).multiply(spinQ);
       } else b.mesh.quaternion.copy(spinQ);
       // off its support a tipped thing must not dig into the bed
       const dig = b.h <= b.rest + 0.001 && !hand ? 0 : Math.sin(angle) * b.size[0] * b.s * 0.3;
-      b.mesh.position.set(b.u, b.h + b.air + dig + i * 0.0002 + b.lift * 0.012, -b.v);
+      b.mesh.position.set(u, height(b, h) + dig + i * 0.0002 + (hand ? 0 : b.lift * 0.012), -v);
       b.mesh.scale.set(b.s, b.s * thin(), b.s);
-      const high = Math.min(1, Math.max(0, b.h - b.floor + b.air + b.lift * 0.012) / 0.07);
-      dummy.position.set(b.u + 0.004 + high * 0.012, b.floor + i * 0.0002 + 0.0004, -b.v + 0.006 + high * 0.008);
-      dummy.rotation.set(0, b.a, 0);
-      dummy.scale.set(b.size[0] * b.s * (1 - high * 0.2), 1, b.size[1] * b.s * (1 - high * 0.2));
+      const high = Math.min(1, Math.max(0, height(b, h) - b.floor + b.lift * 0.012) / 0.06);
+      dummy.position.set(u + 0.004 + high * 0.022, b.floor + i * 0.0002 + 0.0004, -v + 0.006 + high * 0.016);
+      dummy.rotation.set(0, a, 0);
+      dummy.scale.set(b.size[0] * b.s * (1 - high * 0.08), 1, b.size[1] * b.s * (1 - high * 0.08));
       dummy.updateMatrix();
       shadows.setMatrixAt(count++, dummy.matrix);
     });
@@ -940,6 +992,7 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
     b.h = 0.07 + Math.min(0.02, wait * 0.1); b.vh = -wait * 0.2;
     b.on.clear();
     b.tu = (Math.random() - 0.5) * 0.4; b.tv = -0.45; b.wu = (Math.random() - 0.5) * 4; b.wv = 2.6;
+    b.pu = b.u; b.pv = b.v; b.pa = b.a; b.ph = b.h;
     wake(b);
   }
 
@@ -980,10 +1033,11 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
       heap.forEach((b, i) => { for (let j = 0; j < i; j++) if (collide(b, heap[j])) b.on.add(heap[j]); });
       const done = new Set();
       for (const b of heap) level(b, done);
-      for (const b of heap) { b.h = b.rest; b.tu = b.lu; b.tv = b.lv; }
+      for (const b of heap) { b.h = b.ph = b.rest; b.pu = b.u; b.pv = b.v; b.pa = b.a; b.tu = b.lu; b.tv = b.lv; }
       wakeAll();
       // saved things stay exactly put; only unplaced ones need to shuffle
       if (fresh.every((b) => at[b.record.id])) for (const b of heap) b.still = 0.25;
+      since = 3; // as it was left: no opening out on the way in
       settle();
     } else {
       fresh.forEach((b, i) => throwIn(b, i * 0.03));
@@ -992,6 +1046,57 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
     setPlate(records.length - shown.length, records.length);
     awake = true;
     remember();
+  }
+
+  /* ---------- what it sounds like ---------- */
+  let lastKnock = 0, noise = null, slide = null;
+  function hush(ctx) {
+    if (noise?.sampleRate === ctx.sampleRate) return noise;
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return noise;
+  }
+  /** One soft knock of card on felt; `power` is roughly the closing speed. */
+  function knock(power) {
+    const now = performance.now();
+    if (!loaded || power < 0.1 || now - lastKnock < 70) return;
+    const bus = audioBus();
+    if (!bus) return;
+    lastKnock = now;
+    const { ctx, master } = bus, t = ctx.currentTime;
+    const src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = hush(ctx);
+    band.type = 'lowpass'; band.frequency.value = 500 + Math.min(1, power) * 1400;
+    g.gain.setValueAtTime(Math.min(0.22, 0.04 + power * 0.14), t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    src.connect(band).connect(g).connect(master);
+    src.start(t, Math.random() * 0.8, 0.09);
+  }
+  /** The rustle of a thing being slid along; its loudness follows how fast it goes. */
+  function hiss(on) {
+    if (!on) {
+      if (!slide) return;
+      const { src, g, ctx } = slide;
+      slide = null;
+      g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      src.stop(ctx.currentTime + 0.2);
+      return;
+    }
+    if (!slide) {
+      const bus = audioBus();
+      if (!bus) return;
+      const { ctx, master } = bus;
+      const src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = hush(ctx); src.loop = true;
+      band.type = 'bandpass'; band.frequency.value = 2400; band.Q.value = 0.6;
+      g.gain.value = 0;
+      src.connect(band).connect(g).connect(master);
+      src.start();
+      slide = { src, g, ctx };
+    }
+    const b = held?.body, v = b ? Math.hypot(b.du, b.dv) : 0;
+    slide.g.gain.setTargetAtTime(Math.min(0.05, v * 0.06), slide.ctx.currentTime, 0.04);
   }
 
   /* ---------- picking ---------- */
@@ -1028,18 +1133,55 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
     return { u: at3.x, v: -at3.z };
   }
 
+  /** A finger is wider than a cursor: the nearest thing within reach of it. */
+  function near(raycaster, reach) {
+    let best = null;
+    for (const b of heap) {
+      const p = onBed(raycaster, b.h + thick(b));
+      if (!p) continue;
+      world(b);
+      let d = inside(b.pts, p.u, p.v) ? 0 : Infinity;
+      for (let i = 0; d && i < b.pts.length; i++) {
+        const [ax, ay] = b.pts[i], [bx, by] = b.pts[(i + 1) % b.pts.length], ex = bx - ax, ey = by - ay;
+        const k = Math.max(0, Math.min(1, ((p.u - ax) * ex + (p.v - ay) * ey) / (ex * ex + ey * ey)));
+        d = Math.min(d, Math.hypot(p.u - ax - ex * k, p.v - ay - ey * k));
+      }
+      if (d <= reach) { reach = d; best = b; }
+    }
+    return best;
+  }
+
   /** Pointer pressed. True when it landed on a thing: it is then ours, and the view should not turn. */
-  function down(raycaster) {
-    const b = under(raycaster);
-    if (!b || b === 'empty') return false;
-    held = { body: null, id: idOf(b), moved: false };
-    const p = b !== 'plate' && onBed(raycaster, b.h);
+  function down(raycaster, { touch = false } = {}) {
+    if (held) release(false);
+    let b = under(raycaster);
+    if (b === 'empty') b = near(raycaster, touch ? 0.035 : 0.012) || b;
+    if (!b) return false;
+    // bare felt still belongs to the tray: the street does not swing round from inside the slot
+    if (b === 'empty') { held = { body: null, id: 'all', moved: false }; return true; }
+    held = { body: null, id: idOf(b), moved: false, trail: [], vu: 0, vv: 0 };
+    const h = b !== 'plate' && b.h + b.air + thick(b);
+    const p = b !== 'plate' && onBed(raycaster, h);
     if (p) {
       // the point of the thing that was taken hold of, in its own terms
       const c = Math.cos(b.a), s = Math.sin(b.a), x = p.u - b.u, y = p.v - b.v;
-      Object.assign(held, { take: b, h: b.h, grip: [(x * c + y * s) / b.s, (y * c - x * s) / b.s] });
+      Object.assign(held, { take: b, grip: [(x * c + y * s) / b.s, (y * c - x * s) / b.s], u: p.u, v: p.v, x: p.u, y: p.v, ray: raycaster.ray.clone() });
+      stir();
+      wake(b);
     }
     return true;
+  }
+  const aim = { ray: null }; // onBed() wants something shaped like a raycaster
+  /** Where the pointer is now, on the level the held thing is drawn at, so it stays under the finger as it rises. */
+  function track() {
+    const b = held.take;
+    aim.ray = held.ray;
+    const p = onBed(aim, height(b) + thick(b));
+    if (!p) return;
+    // past the edge it still gives a little, less and less
+    const band = (x, lo, hi) => (x < lo ? lo - GIVE * (1 - Math.exp((x - lo) / 0.08)) : x > hi ? hi + GIVE * (1 - Math.exp((hi - x) / 0.08)) : x);
+    held.u = band(p.u, -HALF, HALF); held.v = band(p.v, 0, DEEP);
+    b.give = Math.max(Math.abs(held.u) - HALF, -held.v, held.v - DEEP, 0);
   }
   /** Pointer moved far enough to count as a drag. */
   function drag(raycaster) {
@@ -1048,25 +1190,37 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
     stir();
     const b = held.take;
     if (!b || b.gone) return;
-    const p = onBed(raycaster, held.h);
-    if (!p) return;
-    held.u = Math.max(-HALF, Math.min(HALF, p.u)); held.v = Math.max(0, Math.min(DEEP, p.v));
+    held.ray.copy(raycaster.ray);
     if (!held.body) {
       held.body = b;
       // what lies under or over it stays so until they part: it slides out, and nothing bursts apart
       b.strain.clear();
       heap.push(...heap.splice(heap.indexOf(b), 1));
       wakeAll();
+      hiss(true);
     }
+    track();
+    const now = performance.now();
+    held.trail.push([now, held.u, held.v]);
+    while (held.trail.length > 2 && now - held.trail[0][0] > 90) held.trail.shift();
     awake = true;
   }
   function release(fling) {
-    const b = held?.body;
+    const b = held?.body, trail = held?.trail;
     held = null;
+    hiss(false);
     if (!b) return;
     stir();
-    const v = Math.hypot(b.du, b.dv), k = fling && v ? Math.min(1, 1.4 / v) : 0;
-    b.du *= k; b.dv *= k; b.da = fling ? Math.max(-7, Math.min(7, b.da)) : 0;
+    // thrown with the speed of the hand over its last moments; a hand that had stopped just puts it down
+    let du = 0, dv = 0;
+    const end = trail[trail.length - 1];
+    if (fling && end && performance.now() - end[0] < 70) {
+      const from = trail[0], span = Math.max(0.03, (end[0] - from[0]) / 1000);
+      du = ((end[1] - from[1]) / span) * 1.15; dv = ((end[2] - from[2]) / span) * 1.15;
+      const v = Math.hypot(du, dv);
+      if (v > 2) { du *= 2 / v; dv *= 2 / v; }
+    }
+    b.du = du; b.dv = dv; b.da = fling ? Math.max(-7, Math.min(7, b.da)) : 0;
     b.strain.clear();
     wake(b);
     if (reduce) { b.du = b.dv = b.da = 0; settle(); awake = true; remember(); }
@@ -1145,11 +1299,28 @@ export function createPickup({ T, scene, F, tex, fit, tween, tray = TRAY } = {})
       // fixed steps: the same behaviour at any frame rate
       spare = Math.min(spare + dt, STEP * 12);
       let moving = !!held?.body;
-      for (; spare >= STEP; spare -= STEP) moving = step(STEP) || moving;
+      const steps = Math.floor(spare / STEP);
+      let su = 0, sv = 0;
+      if (held?.body && steps) {
+        track();
+        // the hand travels to the newest pointer position across the steps, not in one jerk at the first
+        su = (held.u - held.x) / steps; sv = (held.v - held.y) / steps;
+        const pace = Math.min(1, PACE / (Math.hypot(su, sv) / STEP || 1));
+        held.vu = (su / STEP) * pace; held.vv = (sv / STEP) * pace;
+      }
+      for (; spare >= STEP; spare -= STEP) {
+        const fine = held?.body ? Math.min(6, Math.max(1, Math.ceil(Math.hypot(su, sv) / 0.007))) : 1;
+        for (let i = 0; i < fine; i++) {
+          if (held?.body) { held.x += su / fine; held.y += sv / fine; }
+          moving = step(STEP / fine) || moving;
+        }
+      }
+      hiss(!!held?.body);
       const easing = pose(dt);
       if (!moving && !easing) { awake = false; remember(); }
     },
     dispose() {
+      hiss(false);
       heap.forEach(discard);
       heap = []; bodies.clear(); pending = null; records = [];
       setPlate(0, 0);

@@ -61,6 +61,9 @@ const FRAG_BODY = `#include <normal_fragment_maps>
     }
     if (uLit > 0.002) {
       float lw = smoothstep(0.62, 0.92, cUp) * mix(1.0, 0.1, smoothstep(0.25, 1.1, sw.y));
+      // only up here on the walkway: not the road, roofs or cars below
+      lw *= step(-0.3, sw.y) * step(-3.2, sw.z) * step(sw.z, 3.5) * step(abs(sw.x), 22.0);
+      lw *= 1.0 - smoothstep(0.3, 0.8, length(fwidth(sw.xz)) * 24.0);
       if (lw > 0.01) {
         float clump = smoothstep(0.38, 0.85, ssNoise(sw.xz * 1.1));
         float edge = smoothstep(0.1, -0.55, sw.z) + smoothstep(2.9, 3.35, sw.z);

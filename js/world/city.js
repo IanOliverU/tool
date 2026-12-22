@@ -886,11 +886,21 @@ function carBody(K, paint, kind) {
   const g = new T.Group();
   const body = mat(paint, { roughness: 0.25, metalness: 0.45 });
   const glass = mat('#2a3146', { roughness: 0.08, metalness: 0.7 });
-  box(g, 3.2, 0.55, 1.45, body, 0, 0.62, 0);
-  const len = kind ? 2.3 : 1.6, off = kind ? -0.35 : -0.15;
-  box(g, len, 0.55, 1.36, glass, off, 1.15, 0);
-  box(g, len - 0.2, 0.07, 1.4, body, off, 1.45, 0);
-  for (const s of [-len / 2 + 0.03, 0, len / 2 - 0.03]) box(g, 0.08, 0.56, 1.39, body, off + s, 1.15, 0);
+  // side outlines, extruded across the car with rounded edges
+  const shape = (pts, depth, material, bevel) => {
+    const o = new T.Shape(pts.map(([x, y]) => new T.Vector2(x, y)));
+    const geo = new T.ExtrudeGeometry(o, { depth, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2 });
+    const m = new T.Mesh(geo, material);
+    m.position.z = -depth / 2;
+    g.add(m);
+  };
+  shape([[-1.54, 0.42], [1.54, 0.42], [1.54, 0.7], [1.32, 0.82], [0.62, 0.9], [-1.18, 0.9], [-1.52, 0.82]], 1.31, body, 0.07);
+  const back = kind ? -1.46 : -0.98, front = kind ? 0.56 : 0.5;
+  shape([[back, 0.9], [front + 0.34, 0.9], [front - 0.14, 1.4], [back + (kind ? 0.1 : 0.34), 1.4]], 1.26, glass, 0.03);
+  const left = back + (kind ? 0.1 : 0.34), right = front - 0.14;
+  shape([[left, 1.41], [right, 1.41], [right - 0.08, 1.47], [left + 0.08, 1.47]], 1.26, body, 0.04);
+  const off = (left + right) / 2;
+  box(g, 0.07, 0.52, 1.34, body, off, 1.15, 0);
   for (const x of [-1.05, 1.05]) for (const z of [-0.68, 0.68]) cyl(g, 0.31, 0.2, K.dark, x, 0.32, z, 12).rotation.x = Math.PI / 2;
   for (const z of [-0.5, 0.5]) { box(g, 0.05, 0.12, 0.25, glow('#fff0c8', 3), 1.61, 0.68, z); box(g, 0.05, 0.12, 0.25, K.redLamp, -1.61, 0.68, z); }
   if (paint === '#e0a83a') box(g, 0.34, 0.16, 0.5, glow('#fff2c0', 2), off, 1.57, 0);
@@ -927,7 +937,8 @@ function road(root, p, K, rnd) {
     g.rotation.y = dir > 0 ? 0 : Math.PI;
     g.position.set(-55 + i * 27, GROUND, dir > 0 ? 15 : 17);
     root.add(g);
-    cars.push({ g, dir, speed: 3.2 + (i % 3) * 0.7, x0: -55 + i * 27 });
+    // one speed and even spacing per lane, so no car ever drives through another
+    cars.push({ g, dir, speed: dir > 0 ? 3.6 : 4.1, x0: -55 + (i >> 1) * (dir > 0 ? 130 / 3 : 65) });
   }
   return cars;
 }

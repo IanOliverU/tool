@@ -48,7 +48,7 @@ void main() {
   float a = t * (0.5 + aSeed2.x * 1.5) * uSpin + aSeed.z * 6.283;
   float b = sin(t * (0.9 + aSeed2.w) + aSeed.x * 6.283) * uFlut + aSeed.y * 3.0;
   mat3 R = rotZ(a) * rotX(b);
-  vec3 off = R * vec3(position.xy * uSize * (0.7 + 0.6 * aSeed2.w), 0.0);
+  vec3 off = R * vec3(position.xy * uSize * (0.7 + 0.6 * aSeed2.w) * smoothstep(0.5, 2.2, length(cameraPosition - c)), 0.0);
   vUv = position.xy * 2.0;
   vPick = aSeed2.w;
   vLit = 0.5 + 0.75 * abs(dot(R[2], uSun));

@@ -285,15 +285,18 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
   };
   let drag = null;
   canvas.addEventListener('pointerdown', (e) => {
+    if (drag?.shelf && e.pointerId !== drag.pointer) return; // a second finger does not steal the file
     const p = pickAt(e); // also aims `ray`
-    const shelf = e.button === 0 && !p?.pon && !p?.slot && pickup.down(ray);
-    drag = { x: e.clientX, y: e.clientY, yaw: view.want, moved: false, shelf };
+    const shelf = e.button === 0 && !p?.pon && !p?.slot && pickup.down(ray, { touch: e.pointerType === 'touch' });
+    drag = { x: e.clientX, y: e.clientY, yaw: view.want, moved: false, shelf, pointer: e.pointerId };
     canvas.setPointerCapture(e.pointerId);
+    if (shelf) canvas.style.cursor = 'grabbing';
   });
   canvas.addEventListener('pointermove', (e) => {
     if (drag?.shelf) { // a file in the tray takes priority over looking around
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true;
-      if (drag.moved) { pickAt(e); pickup.drag(ray); canvas.style.cursor = 'grabbing'; }
+      if (e.pointerId !== drag.pointer) return;
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > (e.pointerType === 'touch' ? 9 : 4)) drag.moved = true;
+      if (drag.moved) { pickAt(e); pickup.drag(ray); }
       return;
     }
     if (drag) {
@@ -302,12 +305,21 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
     }
     const p = pickAt(e);
     const id = !drag && !p?.pon && !p?.slot ? pickup.hit(ray) : (pickup.hover(null), null);
-    canvas.style.cursor = drag?.moved ? 'grabbing' : p || id ? 'pointer' : 'grab';
+    canvas.style.cursor = drag?.moved ? 'grabbing' : p ? 'pointer' : 'grab'; // the files are taken hold of, not clicked
   });
-  canvas.addEventListener('pointercancel', () => { pickup.cancel(); drag = null; });
+  const letGo = (e) => { if (drag && e.pointerId === drag.pointer) { pickup.cancel(); drag = null; canvas.style.cursor = 'grab'; } };
+  canvas.addEventListener('pointercancel', letGo);
+  canvas.addEventListener('lostpointercapture', letGo); // after a normal release there is nothing left to drop
   canvas.addEventListener('pointerleave', () => pickup.hover(null));
   canvas.addEventListener('pointerup', (e) => {
-    if (drag?.shelf) { drag = null; const id = pickup.up(); if (id) onShelf?.(id); return; }
+    if (drag?.shelf) {
+      if (e.pointerId !== drag.pointer) return;
+      drag = null;
+      canvas.style.cursor = 'grab';
+      const id = pickup.up();
+      if (id) onShelf?.(id);
+      return;
+    }
     const tap = drag && !drag.moved;
     drag = null;
     if (!tap) return;
