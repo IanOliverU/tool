@@ -12,12 +12,21 @@ const SEASONS = {
 };
 
 const PARS = /* glsl */`
-uniform float uSnowLine;
+uniform float uSnowLine, uOvercast;
 uniform vec3 uHill;
 varying vec3 vDir;`;
 
 // runs inside the sky's main(), after the clouds: d, h, col, horizon and noise() are the sky's
 const PAINT = /* glsl */`
+// rain: a low grey deck over the whole sky (rain.js drives uOvercast)
+if (uOvercast > 0.001) {
+  vec2 p = d.xz / (max(h, 0.0) + 0.22);
+  float deck = fbm(p * 1.4 + vec2(uTime * 0.014, uTime * 0.005));
+  vec3 grey = mix(uCloudShade, uCloudLit, 0.15 + 0.7 * smoothstep(0.3, 0.72, deck));
+  grey = mix(horizon, grey, smoothstep(0.0, 0.22, h));
+  col = mix(col, grey, uOvercast * smoothstep(-0.03, 0.01, h));
+  cloudA = mix(cloudA, 1.0, uOvercast);
+}
 float fuji = 0.0;
 {
   const float TOP = 0.268;                       // height of the summit, about 15.5 degrees up
@@ -53,7 +62,7 @@ float fuji = 0.0;
     float dark = 1.0 - smoothstep(0.03, 0.16, bright);
     face += vec3(0.045, 0.065, 0.13) * dark * (snow * (0.5 + 0.5 * lit) + smoothstep(0.006, 0.0, ridge - h));
     face = mix(face, col, 0.08 + 0.62 * smoothstep(0.17, 0.02, h));  // the foot dissolves into the air
-    col = mix(col, face, fuji);
+    col = mix(col, face, fuji * (1.0 - 0.68 * uOvercast));   // through rain it is only just there
   }
   // a long thin cloud lying across the shoulders
   float band = (1.0 - smoothstep(0.006, 0.022, abs(h - 0.108 - (noise(vec2(x * 5.0, 3.0)) - 0.5) * 0.02)))
@@ -71,7 +80,7 @@ float fuji = 0.0;
     vec3 hillLight = uHill * (0.1 + bright * 0.95);
     vec3 tone = mix(mix(uCloudShade, uTop, 0.4) * (0.82 - fi * 0.14), hillLight, 0.18 + fi * 0.42);
     tone = mix(tone, horizon, 0.42 - fi * 0.18 + 0.3 * smoothstep(0.05, 0.0, h));
-    col = mix(col, tone, m);
+    col = mix(col, tone, m * (1.0 - 0.3 * uOvercast));
     fuji = max(fuji, m);
   }
 }
@@ -81,11 +90,11 @@ float fuji = 0.0;
 export function buildBehind(sky) {
   const material = sky.material;
   const uSnowLine = { value: -1 }, uHill = { value: new T.Color() }, want = new T.Color();
-  Object.assign(material.uniforms, { uSnowLine, uHill });
+  Object.assign(material.uniforms, { uSnowLine, uHill, uOvercast: { value: 0 } });
   material.fragmentShader = material.fragmentShader
     .replace('varying vec3 vDir;', PARS)
     .replace('// far off, two ranks', `${PAINT}\n        // far off, two ranks`)
-    .replace('disc * (1.0 - cloudA * 0.8)', 'disc * (1.0 - fuji) * (1.0 - cloudA * 0.8)');
+    .replace('disc * (1.0 - cloudA * 0.8)', 'disc * (1.0 - fuji) * (1.0 - uOvercast) * (1.0 - cloudA * 0.8)');
   material.needsUpdate = true;
   return {
     update(season, dt) {

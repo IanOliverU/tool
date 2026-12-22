@@ -198,11 +198,26 @@ onWake(() => { if (sound.on) startMusic(); paint(); });
       const now = seasons.get();
       kanji.innerHTML = ICON[now];
       btn.title = `Season: ${info[now][1]}`;
-      pop.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.s === now)));
+      pop.querySelectorAll('button[data-s]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.s === now)));
     };
     const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
     for (const s of seasons.names) {
       pop.append(el('button', { type: 'button', role: 'menuitemradio', 'data-s': s, onclick: () => { seasons.set(s); paintSeason(); close(); } }, el('i', { class: 'ico', html: ICON[s] }), el('b', { lang: 'ja' }, info[s][0]), el('small', {}, info[s][1])));
+    }
+    // extra scenery on top of the season: each is its own switch
+    const street = window.__kitbag.street;
+    for (const [name, kanji, label, icon] of [
+      ['rain', '雨', 'Rain', svg('<path fill="#9fb4c8" d="M7 14a4 4 0 0 1-.3-8 5.5 5.5 0 0 1 10.6 1A3.5 3.5 0 0 1 17 14z"/><path stroke="#7cc0ee" stroke-width="1.8" stroke-linecap="round" d="M8 17l-1 3M13 17l-1 3M18 17l-1 3"/>')],
+      ['festival', '祭', 'Festival', svg('<path fill="#e2533a" d="M12 5c4.2 0 6.4 3.1 6.4 7s-2.2 7-6.4 7-6.4-3.1-6.4-7 2.2-7 6.4-7z"/><path stroke="#f6d36b" stroke-width="2" d="M9 4.5h6M9 19.5h6M12 2v2.5M12 20v2"/>')],
+    ]) {
+      const key = `kitbag-${name}`;
+      const b = el('button', { type: 'button', role: 'menuitemcheckbox' }, el('i', { class: 'ico', html: icon }), el('b', { lang: 'ja' }, kanji), el('small', {}, label));
+      const show = (on) => { street[name].set(on); b.setAttribute('aria-checked', String(on)); };
+      b.onclick = () => { const on = !street[name].get(); show(on); try { localStorage.setItem(key, on ? '1' : ''); } catch { /* private mode */ } paintSeason(); close(); };
+      pop.append(b);
+      let saved = false;
+      try { saved = localStorage.getItem(key) === '1'; } catch { /* private mode */ }
+      show(saved);
     }
     btn.onclick = () => { pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); };
     addEventListener('pointerdown', (e) => { if (!pop.hidden && !e.target.closest?.('#season-wrap')) close(); });

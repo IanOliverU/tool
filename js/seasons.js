@@ -1,6 +1,6 @@
 // The four Japanese seasons: 桜 spring, 夏 summer, 紅葉 autumn, 雪 winter.
 // street.js calls createSeasons once and seasons.update every frame; the rest lives in ./world/season-*.js.
-//   set('spring' | 'summer' | 'autumn' | 'winter'), get(), update(t, dt, busy)
+//   set('spring' | 'summer' | 'autumn' | 'winter'), get(), update(t, dt, busy), setWeather(0..1) for rain
 // Switching cross-fades light, sky, haze, tree colours, ground cover, particles and decorations in ~1.2 s,
 // using only uniforms and a few preallocated buffers: nothing is compiled or allocated after start-up.
 import { makeSkinUniforms, patchWorld, createFoliage } from './world/season-skin.js';
@@ -106,9 +106,57 @@ export function createSeasons({ T, scene, renderer, world, sun, hemi, spill, sky
     for (const key of colKeys) cur.c[key].lerpColors(from.c[key], to.c[key], e);
     for (const s of NAMES) cur.w[s] = from.w[s] + (to.w[s] - from.w[s]) * e;
   }
-  const lastShown = {};
+  /* ---------- rain: rain.js sets how far it has come on (0 to 1) ---------- */
+  let rain = 0;
+  const grey = new T.Color(), wet = {};
+  const luma = (r, g, b) => r * 0.3 + g * 0.55 + b * 0.15;
+  /** toward a cool grey of about the same brightness */
+  const dull = (col, amount, gain = 1) => {
+    const l = luma(col.r, col.g, col.b) * gain;
+    return col.lerp(grey.setRGB(l * 0.9, l * 0.97, l * 1.08), amount * rain);
+  };
+  const dullV = (v, amount) => {
+    const l = luma(v.x, v.y, v.z), a = amount * rain;
+    v.set(v.x + (l * 0.9 - v.x) * a, v.y + (l * 0.97 - v.y) * a, v.z + (l * 1.1 - v.z) * a);
+  };
+  // how much of each light level an overcast sky leaves
+  const UNDER_CLOUD = { hemiI: 1.08, sunI: 0.24, exposure: 0.96, haze: 1.5, bloom: 1.1, shafts: 0.05 };
+  /** an overcast copy of the state (the season's own values are never changed) */
+  function overcast(state) {
+    if (!wet.n) { wet.n = {}; wet.c = Object.fromEntries(colKeys.map((key) => [key, new T.Color()])); }
+    Object.assign(wet.n, state.n);
+    for (const key in UNDER_CLOUD) wet.n[key] *= 1 + (UNDER_CLOUD[key] - 1) * rain;
+    for (const key of colKeys) wet.c[key].copy(state.c[key]);
+    for (const key in SKYMAP) dull(wet.c[key], 0.82, 0.88);
+    dull(wet.c.sun, 0.85); dull(wet.c.hemiSky, 0.65); dull(wet.c.hemiGnd, 0.4); dull(wet.c.emis, 0.35);
+    return wet;
+  }
+  /** what daytime.js sets itself; it rewrites all of these each time, so dimming them here never adds up */
+  function overcastExtras(post) {
+    if (skyU?.uDisc) { skyU.uDisc.value *= 1 - rain; skyU.uSunGlow.value *= 1 - rain; skyU.uStars.value *= 1 - rain; skyU.uMoon.value *= 1 - rain; }
+    const p = post?.params;
+    if (p?.hazeCool) { dullV(p.hazeCool.value, 0.7); dullV(p.hazeWarm.value, 0.85); dullV(p.sunCol.value, 0.8); }
+    if (p?.gain) {
+      p.sat.value *= 1 - 0.16 * rain; p.con.value *= 1 - 0.4 * rain;
+      p.gain.value.x *= 1 - 0.035 * rain; p.gain.value.z *= 1 + 0.035 * rain;
+    }
+    // nothing drifts or glows through the rain: it takes the place of the petals, leaves, snow and fireflies
+    for (const s of NAMES) {
+      const p2 = parts[s];
+      p2.uniforms.uOpacity.value *= 1 - rain;
+      if (rain > 0.995) p2.mesh.visible = false;
+    }
+  }
+  function setWeather(k) {
+    if (k === rain) return;
+    rain = k;
+    apply();
+  }
+
   function apply() {
-    const { n, c } = time ? time.compose(cur) : cur;
+    let state = time ? time.compose(cur) : cur;
+    if (rain > 0) state = overcast(state);
+    const { n, c } = state;
     hemi.color.copy(c.hemiSky); hemi.groundColor.copy(c.hemiGnd); hemi.intensity = n.hemiI;
     sun.color.copy(c.sun); sun.intensity = n.sunI;
     spill.color.copy(c.spill); spill.intensity = n.spillI;
@@ -131,8 +179,9 @@ export function createSeasons({ T, scene, renderer, world, sun, hemi, spill, sky
       d.hang.visible = d.floor.visible = on;
       d.hang.scale.y = d.floor.scale.y = Math.max(w, 0.001);
     }
-    if (oldPetals) oldPetals.visible = cur.w.spring > 0.5;
+    if (oldPetals) oldPetals.visible = cur.w.spring > 0.5 && rain < 0.5;
     time?.paint(cur.w, parts);
+    if (rain > 0) overcastExtras(post);
   }
 
   /* initial state, no fade */
@@ -195,6 +244,7 @@ export function createSeasons({ T, scene, renderer, world, sun, hemi, spill, sky
   return {
     names: NAMES,
     set,
+    setWeather,
     get: () => now,
     update,
     /** the month's own season, for the first visit */

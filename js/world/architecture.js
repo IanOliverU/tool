@@ -799,7 +799,6 @@ function railing(p, M, N) {
       // solid advertising/name panel
       box(p, 0.92, 0.6, 0.022, frame, xm, 0.555, z + 0.012);
       turnY(flat(plane(p, 0.9, 0.57, panel, xm, 0.555, z - 0.001)), PI);
-      if (i % 8 === 5) N.put(p, 'poster', i, 0.3, 0.42, xm - 0.2, 0.56, z - 0.004, PI);
     } else {
       // open bars: these are what stripe the floor with the low sun
       for (let k = 1; k <= 7; k++) box(p, 0.022, 0.65, 0.022, frame, xm - 0.5 + k * 0.125, 0.555, z);

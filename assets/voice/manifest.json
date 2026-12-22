@@ -218,5 +218,10 @@
   "file": "pon-44.ogg",
   "duration": 1.36,
   "en": "Save your finished file here."
+ },
+ "お待たせいたしました。ファイルができました。": {
+  "file": "pon-45.ogg",
+  "duration": 3.0,
+  "en": "Thanks for waiting! Your file is ready. You can pick it up from the tray."
  }
 }

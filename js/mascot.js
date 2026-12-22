@@ -4,7 +4,6 @@ import { el, sound, onWake } from './ui.js';
 import { pip } from './sounds.js';
 import { duckMusic } from './music.js';
 import { createPonClips } from './ponclips.js';
-import { createPonVoice } from './ponvoice.js';
 import { KOKO } from './koko.js';
 
 // Who looks after the machine: 'koko' (fox girl), 'pon' (raccoon) or 'nagi' (station girl). Change this one word to swap.
@@ -94,20 +93,18 @@ export function createMascot({ onSay, onTalk } = {}) {
 
   let line = ['', ''], typer = 0, touched = false;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const voice = createPonVoice(); // only used for a line that has no recorded clip
 
   const clips = createPonClips();
   let typing = false, speaking = false, turn = 0, timer = 0;
   const tell = () => onTalk?.(typing || speaking);
-  /** Pon babbles the line in a cute voice (see ponvoice.js). With sound off, nothing plays. */
+  /** Plays the recorded line. A line with no recording gets a soft pip, never a made-up voice. With sound off, nothing plays. */
   function speak(words, mood) {
-    voice.stop(); clips.stop();
+    clips.stop();
     clearTimeout(timer);
     speaking = false;
     const mine = ++turn;
     if (!sound.on || !touched) return tell();
-    // a recorded clip if there is one for this exact line, else the synthesized babble
-    const seconds = clips.say(words) || voice.say(words, mood);
+    const seconds = clips.say(words);
     if (!seconds) { pip(); return tell(); }
     duckMusic(seconds + 0.4);
     speaking = true; tell();
@@ -140,5 +137,5 @@ export function createMascot({ onSay, onTalk } = {}) {
   onWake(() => { touched = true; speak(line[0], root.dataset.mood); });
   /** Small, along the bottom, while you are using the screen. */
   const compact = (v) => root.classList.toggle('compact', v);
-  return { say, again, compact, hush: () => { voice.stop(); clips.stop(); } };
+  return { say, again, compact, hush: () => { clips.stop(); } };
 }

@@ -22,6 +22,9 @@ const ICONS = {
 };
 const icon = (id) => el('i', { class: 'ico', 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>` });
 
+// a conversion that kept you waiting this long (ms) is announced like an arriving train
+const LONG_JOB = 12000;
+
 // what Pon says while each kind is being worked on
 const WORKING = {
   doc: ['書類を書き写しています。少々お待ちください。', 'Copying your document. Just a moment.'],
@@ -75,6 +78,8 @@ export function createVend(street, products) {
   let items = [], current = null;
   /** files waiting for their tool to open, and the choices for what is loaded now */
   let pending = null, offers = null;
+  // the station announcement (announce.js) speaks through the attendant
+  if (street.announce) street.announce.voice = (jp, en) => pon.say(jp, en, 'happy');
 
   const TIPS = [
     ['ファイルは端末の外に出ません。安心してください。', 'A promise: your files never leave your device. Everything happens right here.'],
@@ -143,6 +148,7 @@ export function createVend(street, products) {
 
   /* ---------- 1. choose files ---------- */
   function ready() {
+    street.announce?.hush();
     stage = 'pick';
     forget();
     street.clearTray();
@@ -351,8 +357,10 @@ export function createVend(street, products) {
     const count = el('p', { class: 'count' });
     bar.style.width = '0';
     status.textContent = 'inserting…';
+    street.announce?.hush();
     show('spin', header(null, 2), ask(2, '処理中です。しばらくお待ちください', 'Working. Please keep this tab open'), count, title, el('div', { class: 'bar' }, bar), status);
     street.lookAt('spin');
+    let long = false; // a wait worth announcing at the end
     try {
       await street.insert(coinExt, from);
       pon.say(...WORKING[meta.id], 'work');
@@ -395,6 +403,7 @@ export function createVend(street, products) {
         }
         progress(1);
       }
+      long = performance.now() - started >= LONG_JOB;
     } finally {
       workStop(); duckMusic(0);
       street.setBusy(false);
@@ -417,17 +426,17 @@ export function createVend(street, products) {
     await street.dispense(meta.id, ext(first.out.name).toUpperCase(), p, {
       onRelease: release,
       onHit: tray,
-      onSettle: () => { settle(); setTimeout(finished, 250); },
+      onSettle: () => { settle(); if (!long || !street.announce) setTimeout(finished, 250); }, // the chime takes the timer's place
     });
     p?.close?.();
     await keep();
     await wait(450);
     busy = false;
-    taken();
+    taken(long && !!street.announce);
   }
 
   /* ---------- 4. take ---------- */
-  function taken() {
+  function taken(announced) {
     stage = 'take';
     street.lookAt('screen');
     const n = items.filter((i) => i.out).length;
@@ -440,7 +449,8 @@ export function createVend(street, products) {
         el('button', { type: 'button', class: 'btn ghost', onclick: () => { for (const i of items) { i.out = null; i.error = ''; } loaded(); } }, two('設定を変える', 'Change settings')),
         el('button', { type: 'button', class: 'btn ghost', onclick: ready }, two('新しいファイル', 'New files'))));
     street.screen('お受け取りください  TAKE IT');
-    pon.say('できました！お受け取りください。ありがとうございました。', failed ? `${n} ready, ${failed} did not work. Preview and rename, then download.` : 'All done! Preview it, give it a new name, then download.', 'happy');
+    if (announced) street.announce.arrive(failed ? `${n} ready, ${failed} did not work.` : '');
+    else pon.say('できました！お受け取りください。ありがとうございました。', failed ? `${n} ready, ${failed} did not work. Preview and rename, then download.` : 'All done! Preview it, give it a new name, then download.', 'happy');
   }
 
   function save(it) {
@@ -484,6 +494,7 @@ export function createVend(street, products) {
       if (pending) { const files = pending; pending = null; add(files); }
     },
     close() {
+      street.announce?.hush();
       tool = null; controls = null; stage = 'pick'; offers = null; pending = null;
       forget();
       street.clearTray();

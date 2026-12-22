@@ -1128,6 +1128,7 @@ export function buildCity(root) {
   railway(root, p, K, rnd);
   const train = makeTrain(K);
   train.position.set(-90, 0, 11.65);
+  train.name = 'train';
   root.add(train);
   const parked = makeTrain(K);
   parked.position.set(30, 0, 8.95);
@@ -1259,16 +1260,44 @@ export function buildCity(root) {
   const birds = makeBirds(root);
   const air = makeAir(root);
 
+  /* The train on the far track comes round by itself. An announcement can call it: it only ever jumps while it is
+     out of sight (past x = 75), back to where every round begins. */
+  const START = -95, LOOP = 320, CRUISE = 9, GONE = 75;
+  let shift = 62, speed = CRUISE, now = 0, called = ''; // '' | 'coming' (this one must leave first) | 'passing'
+  const round = () => (((now * CRUISE + shift) % LOOP) + LOOP) % LOOP;
+  const restart = () => { shift -= round(); called = 'passing'; };
+  function drive(t) {
+    const dt = Math.max(0, Math.min(0.1, t - now));
+    now = t;
+    const want = called === 'coming' ? 20 : called === 'passing' ? 12 : CRUISE;
+    speed += (want - speed) * Math.min(1, dt * 1.5);
+    shift += (speed - CRUISE) * dt;
+    if (START + round() >= GONE) {
+      if (called === 'coming') restart();
+      else if (called === 'passing') { called = ''; speed = CRUISE; }
+    }
+    train.position.x = START + round();
+    train.visible = train.position.x < GONE;
+  }
+  const express = {
+    get x() { return train.position.x; },
+    get coming() { return called === 'coming'; },
+    /** Makes sure a train passes the lane soon. */
+    call() {
+      if (train.position.x >= GONE) { restart(); train.position.x = START; train.visible = true; }
+      else called = train.position.x < -10 ? 'passing' : 'coming';
+    },
+  };
+
   function update(seconds) {
     const t = seconds || 0;
     sky.material.uniforms.uTime.value = t;
     F.time.value = t;
-    train.position.x = -95 + ((t * 9 + 62) % 320);
-    train.visible = train.position.x < 75;
+    drive(t);
     for (const c of cars) c.g.position.x = ((((c.x0 + c.dir * c.speed * t + 65) % 130) + 130) % 130) - 65;
     birds(t);
     air(t);
   }
   update(0);
-  return { sky, update };
+  return { sky, update, train: express };
 }

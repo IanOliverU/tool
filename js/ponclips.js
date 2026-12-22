@@ -4,7 +4,7 @@ import { audioBus } from './sounds.js';
 export function createPonClips() {
   let list = {}, playing = null, ticket = 0;
   const buffers = new Map();
-  fetch('assets/voice/manifest.json').then((r) => (r.ok ? r.json() : {})).then((m) => { list = m; }).catch(() => {});
+  fetch('assets/voice/manifest.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).then((m) => { list = m; }).catch(() => {});
 
   function stop() {
     ticket++;

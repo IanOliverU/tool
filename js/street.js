@@ -20,6 +20,9 @@ import { createDaytime } from './daytime.js';
 import { buildNight } from './world/night.js';
 import { buildAir } from './world/air.js';
 import { buildBehind } from './world/behind.js';
+import { createRain } from './world/rain.js';
+import { createFestival } from './world/festival.js';
+import { createAnnounce } from './announce.js';
 import { F, SCREEN, WINDOW, TRAY } from './machine/layout.js';
 import { buildShell } from './machine/shell.js';
 import { buildHeader } from './machine/header.js';
@@ -196,6 +199,10 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
   const air = buildAir(scene, sun);
   const time = createDaytime({ T, scene, renderer, sun, sky, getPost: () => post, night });
   const seasons = createSeasons({ T, scene, renderer, world, sun, hemi, spill, sky, camera, getPost: () => post, time });
+  const extras = { T, scene, world, city, camera, renderer, sun, hemi, sky, seasons, time, getPost: () => post, reduce: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  const rain = createRain(extras);
+  const festival = createFestival(extras);
+  const announce = createAnnounce(extras);
   // nothing big moves, so shadows are drawn only when something does
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
@@ -414,6 +421,9 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
     for (const u of updaters) u(reduce ? 0 : now / 1000, busy, step / 60);
     seasons.update(reduce ? 0 : now / 1000, step / 60, busy);
     behind?.update(seasons.get(), step / 60);
+    rain.update(now / 1000, step / 60, busy);
+    festival.update(now / 1000, step / 60, busy);
+    announce.update(now / 1000, step / 60);
     deco.update(reduce ? 0 : now / 1000, busy, view.k);
     air.update(reduce ? 0 : now / 1000, renderer.domElement.height * camera.projectionMatrix.elements[5] * 0.5);
     if (post) post.render(now / 1000); else renderer.render(scene, camera);
@@ -454,6 +464,9 @@ export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = 
     panel,
     seasons,
     time,
+    rain,
+    festival,
+    announce,
     select(id) { show.use(id); selected = id; mode = id ? 'screen' : 'street'; if (id) view.want = view.home = Math.round(view.yaw / TURN) * TURN; }, // the short way round
     setBusy(v) { busy = v; show.cook(v); post?.setQuality?.(v ? 'low' : quality); renderer.shadowMap.needsUpdate = true; },
     lookAt(shot) { mode = selected ? shot : 'street'; },
