@@ -1,5 +1,7 @@
 // The row of open shops on the -Z side of the lane, their upper floors, and the wall behind the machines.
 import { T, LAYOUT, JP, random, tex, fit, mat, glow, lightPool, mesh, box, plane, group, bake } from './kit.js';
+import { weather } from './surfaces.js';
+import { dressTiles, dressPlaster, peelMaterial, dressWood, dressCloth, agePrint } from './surfaces-walls.js';
 
 export function buildStalls(root) {
   const R = random(4127);
@@ -227,6 +229,15 @@ export function buildStalls(root) {
     for (let i = 0; i < 20; i++) { const x = R() * 256, y = R() * 200; const gr = g.createLinearGradient(0, y, 0, y + 60); gr.addColorStop(0, 'rgba(70,45,25,.3)'); gr.addColorStop(1, 'rgba(70,45,25,0)'); g.fillStyle = gr; g.fillRect(x, y, 2 + R() * 6, 60); }
   });
   const oldPlaster = lit(oldPlasterTex, 0.06);
+  dressTiles(tileTex, tile);
+  dressPlaster(oldPlasterTex, oldPlaster);
+  dressWood(woodTex, [wood, darkWood]);
+  dressCloth(norenTex);
+  agePrint(posterTex, 1011);
+  agePrint(signTex, 1012, 0.7);
+  for (const [kind, list] of [['goods', [M]], ['enamel', [SHINY]], ['exterior', [OUT]], ['plaster', [plaster, oldPlaster]], ['wood', [wood, darkWood]], ['tile', [tile]]]) {
+    for (const m of list) weather(m, kind);
+  }
 
   const winTex = tex(512, 256, (g) => {
     for (let i = 0; i < 8; i++) {
@@ -898,6 +909,11 @@ export function buildStalls(root) {
   mesh(back, uvBox(E * 2, 1.86, 4, 1.5), oldPlaster, 0, 1.93, 0);
   B(back, E * 2, 0.045, 0.05, '#4a3626', 0, 1.02, 0.015);
   B(back, E * 2, 0.07, 0.1, '#3a2a1e', 0, 2.86, 0.03);
+  const peel = weather(peelMaterial(), 'plaster');
+  for (const [x, y, w, h, turn] of [[-1.95, 1.3, 0.5, 0.34, 0.1], [2.02, 1.82, 0.34, 0.4, 1.7], [-1.3, 2.2, 0.3, 0.2, 3.3]]) {
+    const o = plane(back, w, h, peel, x, y, 0.003);
+    o.rotation.z = turn; o.castShadow = false;
+  }
   // posters: some hidden behind the machines, many around their edges and above
   for (let i = 0; i < 12; i++) {
     const s = i % 2 ? 1 : -1, k = i >> 1;

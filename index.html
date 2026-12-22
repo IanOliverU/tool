@@ -18,13 +18,9 @@
 #loader.done .ld{transform:translateY(-8px)}
 #loader .stamp{width:56px;height:56px;display:grid;place-items:center;border-radius:10px;background:#d2502f;color:#fff;font:700 34px/1 "Noto Sans JP",sans-serif;animation:ld-in .5s ease both}
 #loader .word{margin-top:18px;font:700 15px/1 "Geist Mono",ui-monospace,monospace;letter-spacing:.32em;text-indent:.32em;color:#cfc4ae}
-/* each part of the bar creeps while its step runs and is topped up when the step ends: it can only move forward */
-#loader .bar{display:flex;width:min(220px,62vw);margin-top:28px;border-radius:2px;overflow:hidden}
-#loader .bar i{position:relative;flex:1;height:4px;background:#332a1f;overflow:hidden}
-#loader .bar b,#loader .bar i::after{content:"";position:absolute;inset:0;background:#d2502f;transform:scaleX(0);transform-origin:0 50%}
-#loader .bar i::after{transition:transform .35s ease-out}
-#loader .bar .now b,#loader .bar .done b{animation:ld-creep 9s cubic-bezier(.1,.6,.3,1) forwards;will-change:transform}
-#loader .bar .done::after{transform:scaleX(1)}
+/* one fill that glides the whole way: it never jumps with the steps, and keeps moving while the page is busy */
+#loader .bar{width:min(220px,62vw);height:4px;margin-top:28px;border-radius:2px;overflow:hidden;background:#332a1f}
+#loader .bar b{display:block;height:100%;background:#d2502f;transform:scaleX(0);transform-origin:0 50%;animation:ld-fill 30s linear forwards;will-change:transform}
 /* one step at a time: only what is loading right now is shown */
 #loader .steps{margin:22px 0 0;padding:0;list-style:none;min-height:36px}
 #loader .steps li{display:none;font:700 13px/1.5 "Noto Sans JP",sans-serif}
@@ -42,15 +38,14 @@ body.lifted>#sound-hint{top:84px}
 body.loading>:is(#pon,#dialog,#screen,.top,.tabs,main,.foot){visibility:hidden!important}
 body.lifted>:is(#pon,#dialog,#screen,.top,.tabs,main,.foot){animation:ld-fade .5s ease}
 @keyframes ld-in{from{opacity:0;transform:translateY(6px)}}
-@keyframes ld-creep{to{transform:scaleX(.92)}}
+@keyframes ld-fill{0%{transform:scaleX(0)}5%{transform:scaleX(.2)}12%{transform:scaleX(.4)}22%{transform:scaleX(.58)}36%{transform:scaleX(.72)}55%{transform:scaleX(.83)}78%{transform:scaleX(.9)}100%{transform:scaleX(.95)}}
 @keyframes ld-fade{from{opacity:0}}
 @keyframes ld-out{to{opacity:0;visibility:hidden}}
 @keyframes ld-breathe{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){
   #loader .stamp{animation:none}
   #loader .ld,#loader.done .ld{transition:none;transform:none}
-  #loader .bar .now b,#loader .bar .done b{animation:none;transform:scaleX(.5)}
-  #loader .bar i::after{transition:none}
+  /* a progress bar is information, so it still fills under reduced motion */
 }
 </style>
 <link rel="stylesheet" href="css/style.css">
@@ -61,7 +56,7 @@ body.lifted>:is(#pon,#dialog,#screen,.top,.tabs,main,.foot){animation:ld-fade .5
   <div class="ld">
     <div class="stamp" aria-hidden="true">道</div>
     <div class="word">KITBAG</div>
-    <div class="bar" aria-hidden="true"><i class="now"><b></b></i><i><b></b></i><i><b></b></i></div>
+    <div class="bar" aria-hidden="true"><b></b></div>
     <ul class="steps">
       <li class="now"><i aria-hidden="true"></i><span lang="ja">通りを読み込み中</span><small>Fetching the street</small></li>
       <li><i aria-hidden="true"></i><span lang="ja">街を組み立て中</span><small>Building the street</small></li>

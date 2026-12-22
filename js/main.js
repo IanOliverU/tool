@@ -1,3 +1,5 @@
+import { shelf, zipAll } from './shelf/store.js';
+import { createShelfView } from './shelf/view.js';
 import { $, el, createTool, sound, setSound, onWake, curtainUp } from './ui.js';
 import { createVend } from './vend.js';
 import { startMusic, stopMusic } from './music.js';
@@ -75,7 +77,17 @@ function say(jp, en) {
 let vend = null, active = '';
 /* preloader: three real steps. Each part of the bar is a CSS animation that keeps moving while the main thread is
    busy, and nothing is ever read back or restarted, so the bar cannot slip backwards. */
-const ld = { el: $('#loader'), parts: [$('#loader .bar'), $('#loader .steps')] };
+const ld = { el: $('#loader'), parts: [$('#loader .steps')] };
+/** Carries the bar from wherever it has got to up to full, in one move. */
+const fillUp = () => {
+  const fill = $('#loader .bar b');
+  if (!fill) return;
+  fill.style.transform = getComputedStyle(fill).transform;
+  fill.style.animation = 'none';
+  void fill.offsetWidth; // start the transition from there
+  fill.style.transition = 'transform .8s cubic-bezier(.4,0,.2,1)';
+  fill.style.transform = 'scaleX(1)';
+};
 /** Step n is running (0..2); every step before it gets its tick. 3 ticks them all. */
 const stage = (n) => ld.parts.forEach((list) => [...(list?.children || [])].forEach((item, i) => {
   item.classList.toggle('done', i < n);
@@ -97,11 +109,12 @@ const loaded = async () => {
   if (!ld.el) return reveal();
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   stage(3);
+  fillUp();
   // the machine goes dark behind the loader, so it can power up once you see it
   const street = window.__kitbag?.street;
   if (street) await arm({ street, panel: street.panel }).catch(() => {});
   // hold a moment so the last tick is seen, then fade to the street
-  setTimeout(() => { ld.el.classList.add('done'); setTimeout(() => { ld.el.remove(); reveal(); }, 950); }, 800);
+  setTimeout(() => { ld.el.classList.add('done'); setTimeout(() => { ld.el.remove(); reveal(); }, 950); }, 1000);
 };
 try {
   await Promise.race([document.fonts.load('700 40px "Noto Sans JP"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
@@ -112,8 +125,21 @@ try {
     onSlot: () => vend.slot(),
     onTake: () => vend.take(),
     onPon: () => vend.pon(),
+    onShelf: (id) => files.open(id === 'all' ? undefined : id),
   });
   window.__kitbag = { street }; // debug hook (seasons)
+  // the pick-up tray: kept files stand in the slot, and a button reaches them when the slot is out of view
+  const files = createShelfView({ shelf, zipAll });
+  const button = document.body.appendChild(Object.assign(document.createElement('button'), { type: 'button', id: 'shelf-open', hidden: true }));
+  button.addEventListener('click', () => files.open());
+  const sync = async () => {
+    const list = await shelf.list();
+    street.shelf.set(list);
+    button.hidden = !list.length;
+    button.textContent = `受け取り Files (${list.length})`;
+  };
+  shelf.onChange(sync);
+  sync().catch((e) => console.warn('tray unavailable', e));
   vend = createVend(street,TOOLS.map((t) => ({ ...t, takes: TAKES[t.id] })));
   document.body.classList.add('has-street');
   // one frame first, so this step is on screen before the first render blocks

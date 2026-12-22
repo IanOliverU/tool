@@ -1,19 +1,25 @@
 // The Kitbag street: you stand in front of a vending machine on a lane beside a Japanese station.
 // The machine, camera and screen live here; the world around them is built by the modules in ./world/.
-// Everything is made from primitives and canvas textures. You can only look left and right.
+// Everything is made from primitives and canvas textures. You can turn all the way round, left or right.
 import * as T from '../vendor/three.js';
+import { createCoin } from './coin/flight.js';
+import { createPickup } from './shelf/tray.js';
+import { createReaction } from './coin/react.js';
 import { LAYOUT, bake } from './world/kit.js';
 import { buildArchitecture } from './world/architecture.js';
 import { buildStalls } from './world/stalls.js';
 import { buildCity } from './world/city.js';
 import { buildProps } from './world/props.js';
 import { buildPeople } from './world/people.js';
+import { buildDetail } from './world/detail.js';
 import { createPost } from './world/post.js';
 import { buildDeco } from './machine-deco.js';
 import { buildShow } from './show.js';
 import { createSeasons } from './seasons.js';
 import { createDaytime } from './daytime.js';
 import { buildNight } from './world/night.js';
+import { buildAir } from './world/air.js';
+import { buildBehind } from './world/behind.js';
 import { F, SCREEN, WINDOW, TRAY } from './machine/layout.js';
 import { buildShell } from './machine/shell.js';
 import { buildHeader } from './machine/header.js';
@@ -54,7 +60,7 @@ const card = (w, h, bg, fg, rows) => tex(w, h, (g) => {
 /** Hands the page back for a moment, so the loader can paint and a click is answered while the street is built. */
 const breathe = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 
-export async function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
+export async function createStreet(canvas, { onSlot, onTake, onPon, onShelf } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
@@ -89,6 +95,8 @@ export async function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
   const people = buildPeople(world, { T, scene, LAYOUT }); await breathe();
   const animated = [stalls, city, props, people].filter(Boolean);
   const sky = animated.find((a) => a.sky)?.sky;
+  const behind = sky && buildBehind(sky);
+  buildDetail(world); await breathe();
   bake(world); await breathe();
 
   /* ---------- the Kitbag machine ---------- */
@@ -185,6 +193,7 @@ export async function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
   }
   let post = null; // set below, once the camera exists
   const night = buildNight(scene, [...stalls.lanterns, ...(props.userData.lanterns ?? [])]);
+  const air = buildAir(scene, sun);
   const time = createDaytime({ T, scene, renderer, sun, sky, getPost: () => post, night });
   const seasons = createSeasons({ T, scene, renderer, world, sun, hemi, spill, sky, camera, getPost: () => post, time });
   // nothing big moves, so shadows are drawn only when something does
@@ -192,11 +201,11 @@ export async function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
   renderer.shadowMap.needsUpdate = true;
 
   /* ---------- camera: look around the lane, step up to the screen, or lower to the tray ---------- */
-  const view = { yaw: 0, want: 0, k: 0, cy: SCREEN.y, half: 0.41 };
+  // yaw is never wrapped, so turning has no seam; home is the whole turn that faces the machine again
+  const view = { yaw: 0, want: 0, home: 0, k: 0, cy: SCREEN.y, half: 0.41 };
+  const TURN = Math.PI * 2;
   const SHOTS = { screen: { cy: SCREEN.y, half: 0.41 }, tray: { cy: 0.95, half: 0.68 }, spin: { cy: 1.19, half: 0.64 } };
   let mode = 'street';
-  const YAW = 1.42;
-  const clampYaw = (v) => Math.max(-YAW, Math.min(YAW, v));
   try { post = createPost(renderer, scene, camera); } catch (e) { console.warn('postprocessing unavailable', e); }
   let shake = 0;
   const TOP = 76; // room for the logo
@@ -213,8 +222,11 @@ export async function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
     camera.setViewOffset(innerWidth, innerHeight, 0, (covered() + guide() - TOP) / 2, innerWidth, innerHeight);
     const d = Math.max((covered() ? 1.05 : view.half) / (tan * room), 0.66 / (tan * camera.aspect));
     camera.position.set(0, T.MathUtils.lerp(1.45, view.cy, k), T.MathUtils.lerp(2.7, SCREEN.z + d, k));
-    const dist = 2.7, yaw = view.yaw * (1 - k);
-    aim.set(Math.sin(yaw) * dist, 1.14, 2.7 - Math.cos(yaw) * dist).lerp(near.set(0, view.cy, SCREEN.z), k);
+    // Blend from the lane view to the close shot as seen facing the machine, then turn that about the camera,
+    // so stepping up from behind swings round instead of pulling the aim through the camera.
+    const yaw = view.home + (view.yaw - view.home) * (1 - k), sin = Math.sin(yaw), cos = Math.cos(yaw);
+    aim.set(0, 1.14, 0).lerp(near.set(0, view.cy, SCREEN.z), k).sub(camera.position);
+    aim.set(aim.x * cos - aim.z * sin, aim.y, aim.x * sin + aim.z * cos).add(camera.position);
     camera.lookAt(aim);
     const wide = Math.min(100, 2 * T.MathUtils.radToDeg(Math.atan(tanHalf * (1 + 0.05 * (1 - k)))));
     if (Math.abs(camera.fov - wide) > 0.01) { camera.fov = wide; camera.updateProjectionMatrix(); }
@@ -235,6 +247,8 @@ export async function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
       corner.applyMatrix4(camera.projectionMatrix);
       return { x: ((corner.x + 1) / 2) * innerWidth, y: ((1 - corner.y) / 2) * innerHeight };
     });
+    // turned away: also drop it once the whole of it is off to one side
+    behind ||= [p0, p1, p2, p3].every((p) => p.x < 0) || [p0, p1, p2, p3].every((p) => p.x > innerWidth);
     panel.style.visibility = behind ? 'hidden' : '';
     if (behind) return;
     const dx1 = p1.x - p2.x, dx2 = p3.x - p2.x, sx = p0.x - p1.x + p2.x - p3.x;
@@ -270,29 +284,43 @@ export async function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
     return ray.intersectObjects(picks, false)[0]?.object.userData.pick || null;
   };
   let drag = null;
-  canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, yaw: view.want, moved: false }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', (e) => {
+    const p = pickAt(e); // also aims `ray`
+    const shelf = e.button === 0 && !p?.pon && !p?.slot && pickup.down(ray);
+    drag = { x: e.clientX, y: e.clientY, yaw: view.want, moved: false, shelf };
+    canvas.setPointerCapture(e.pointerId);
+  });
   canvas.addEventListener('pointermove', (e) => {
+    if (drag?.shelf) { // a file in the tray takes priority over looking around
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true;
+      if (drag.moved) { pickAt(e); pickup.drag(ray); canvas.style.cursor = 'grabbing'; }
+      return;
+    }
     if (drag) {
       if (Math.abs(e.clientX - drag.x) > 6) drag.moved = true;
-      if (drag.moved && mode === 'street') view.want = clampYaw(drag.yaw + ((e.clientX - drag.x) / innerWidth) * -2.2);
+      if (drag.moved && mode === 'street') view.want = drag.yaw + ((e.clientX - drag.x) / innerWidth) * -2.2;
     }
     const p = pickAt(e);
-    canvas.style.cursor = drag?.moved ? 'grabbing' : p ? 'pointer' : 'grab';
+    const id = !drag && !p?.pon && !p?.slot ? pickup.hit(ray) : (pickup.hover(null), null);
+    canvas.style.cursor = drag?.moved ? 'grabbing' : p || id ? 'pointer' : 'grab';
   });
-  canvas.addEventListener('pointercancel', () => { drag = null; });
+  canvas.addEventListener('pointercancel', () => { pickup.cancel(); drag = null; });
+  canvas.addEventListener('pointerleave', () => pickup.hover(null));
   canvas.addEventListener('pointerup', (e) => {
+    if (drag?.shelf) { drag = null; const id = pickup.up(); if (id) onShelf?.(id); return; }
     const tap = drag && !drag.moved;
     drag = null;
     if (!tap) return;
     const p = pickAt(e);
-    if (p?.pon) onPon?.();
-    else if (p?.slot) onSlot?.();
-    else if (p?.item) onTake?.();
+    if (p?.pon) return onPon?.();
+    if (p?.slot) return onSlot?.();
+    const id = pickup.hit(ray);
+    if (id) onShelf?.(id);
   });
   addEventListener('keydown', (e) => {
     if (mode !== 'street' || e.target.closest?.('input, select, textarea')) return;
-    if (e.key === 'ArrowLeft') view.want = clampYaw(view.want - 0.25);
-    if (e.key === 'ArrowRight') view.want = clampYaw(view.want + 0.25);
+    if (e.key === 'ArrowLeft') view.want -= 0.25;
+    if (e.key === 'ArrowRight') view.want += 0.25;
   });
 
   /* ---------- tweens ---------- */
@@ -301,92 +329,45 @@ export async function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
   const tween = (ms, fn) => new Promise((done) => tweens.add({ t0: performance.now(), ms: reduce ? 1 : ms, fn, done }));
 
   /* ---------- the coin, and what comes out ---------- */
-  const coin = new T.Group();
-  cyl(0.07, 0.014, std(0xd9a441, { metalness: 0.85, roughness: 0.3, emissive: 0x3a2400 }), 0, 0, 0, coin, 40).rotation.x = Math.PI / 2;
-  const coinFace = plane(0.11, 0.11, new T.MeshBasicMaterial({ transparent: true, toneMapped: false }), 0, 0, 0.0085, coin);
-  coin.visible = false; scene.add(coin);
-
-  async function insert(ext) {
-    coinFace.material.map?.dispose();
-    coinFace.material.map = tex(128, 128, (g) => {
-      g.strokeStyle = '#4a3208'; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.stroke();
-      g.fillStyle = '#4a3208'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, ext, 64, 68, 88, 46, MONO);
-    });
-    coinFace.material.needsUpdate = true;
-    const curve = new T.QuadraticBezierCurve3(new T.Vector3(0.62, 0.7, 1.35), new T.Vector3(0.52, 1.1, 0.85), new T.Vector3(0.425, 0.82, F + 0.075));
-    coin.visible = true; coin.scale.setScalar(1);
-    await tween(480, (k) => { curve.getPoint(k, coin.position); coin.rotation.y = k * Math.PI * 2; });
-    await tween(170, (k) => { coin.position.z = F + 0.075 - k * 0.1; coin.scale.setScalar(1 - k * 0.35); });
-    coin.visible = false;
+  const fly = createCoin({ T, scene, F, tex, fit, tween });
+  const pickup = createPickup({ T, scene, F, tex, fit, tween });
+  const reaction = createReaction({ T, scene, F, WINDOW, slotGlow, screen, onUpdate, nudge: (v) => { shake = v; } });
+  /** Pays with the file. `from` is where it left the screen: { x, y, size } in pixels. */
+  async function insert(ext, from) {
+    let start, size;
+    if (from) {
+      // the same spot in the room, a little in front of the machine
+      camera.updateMatrixWorld();
+      const ray = new T.Vector3((from.x / innerWidth) * 2 - 1, 1 - (from.y / innerHeight) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+      const reach = (0.7 - camera.position.z) / ray.z;
+      if (reach > 0) {
+        start = camera.position.clone().addScaledVector(ray, reach);
+        const perPixel = (2 * reach * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) / innerHeight;
+        size = Math.max(1, Math.min(3, (from.size * perPixel) / 0.062));
+      }
+    }
+    let taken = null;
+    await fly(ext, { start, size, onFrame: (k) => reaction.near(k), onDrop: () => { taken = reaction.accept(ext); } });
+    await taken;
   }
 
-  let item = null;
   function clearTray() {
-    if (!item) return;
-    scene.remove(item);
-    item.traverse((o) => {
-      const at = picks.indexOf(o);
-      if (at >= 0) picks.splice(at, 1);
-      o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose();
-    });
-    item = null;
+    pickup.clearPending(); // a fallen thing whose file was never kept
     trayLight.intensity = 0;
   }
-  /**
-   * Plays a small rigid-body drop: gravity, bounces off the tray floor and walls, a tumble and a settle.
-   * The path is worked out ahead in fixed steps, then replayed against the clock.
-   */
-  function plan(width) {
-    const G = 11, FLOOR = 0.236, LIMIT = 0.41 - width / 2;
-    let x = (Math.random() - 0.5) * 0.1, y = 0.5, z = 0.19;
-    let vx = (Math.random() - 0.5) * 0.7, vy = 0, vz = 0.5;
-    let rz = (Math.random() - 0.5) * 0.7, wz = (Math.random() - 0.5) * 9, rx = 0.1, wx = -1.4;
-    const frames = [], hits = [];
-    const dt = 1 / 120;
-    let rest = 0;
-    for (let i = 0; i < 360 && rest < 24; i++) {
-      vy -= G * dt; x += vx * dt; y += vy * dt; z += vz * dt; rz += wz * dt; rx += wx * dt;
-      if (z > 0.3) { z = 0.3; vz *= -0.2; }
-      if (z < 0.14) { z = 0.14; vz = Math.abs(vz) * 0.2; }
-      if (Math.abs(x) > LIMIT) { x = Math.sign(x) * LIMIT; vx *= -0.45; wz += vx * 3; hits.push({ at: i * dt, power: Math.min(1, Math.abs(vx) * 1.6) * 0.5 }); }
-      if (y < FLOOR) {
-        const power = Math.min(1, Math.abs(vy) / 2.4);
-        y = FLOOR;
-        if (Math.abs(vy) > 0.35) { hits.push({ at: i * dt, power }); vy = -vy * 0.38; vx *= 0.7; wz = wz * -0.45 + (Math.random() - 0.5) * 2.5; wx *= -0.4; }
-        else { vy = 0; vx *= 0.8; wz *= 0.8; wx *= 0.8; }
-        rest = Math.abs(vy) < 0.05 && Math.abs(vx) < 0.05 ? rest + 1 : 0;
-        // tipping back towards flat
-        rz += (0 - rz) * 0.09; rx += (-0.1 - rx) * 0.09;
-      }
-      frames.push([x, y, z, rx, rz]);
-    }
-    return { frames, hits, length: frames.length * dt };
-  }
-  /** Drops the tool's object into the tray. `picture` is an optional ImageBitmap of the result. */
+  /** Drops the result into the tray, onto the heap of kept files. `picture` is an optional ImageBitmap. */
   async function dispense(kind, ext, picture, { onRelease, onHit, onSettle } = {}) {
     clearTray();
-    item = show.serve(kind, ext, picture);
-    item.traverse((o) => { if (o.isMesh) tag(o, { item: true }); });
-    item.scale.setScalar(1.08);
-    const sim = plan(0.3 * 1.08);
-    const first = sim.frames[0];
-    item.position.set(first[0], first[1], first[2]);
-    scene.add(item);
     trayLight.intensity = 1.1;
     onRelease?.();
-    let fired = 0;
-    await tween(Math.max(300, sim.length * 1000), (k) => {
-      const at = k * sim.length;
-      const f = sim.frames[Math.min(sim.frames.length - 1, Math.floor(at * 120))];
-      item.position.set(f[0], f[1], f[2]);
-      item.rotation.set(f[3], 0, f[4]);
-      while (fired < sim.hits.length && sim.hits[fired].at <= at) {
-        const hit = sim.hits[fired++];
-        if (fired === 1) shake = reduce ? 0 : 1;
-        onHit?.(hit.power);
-      }
+    let hits = 0;
+    await pickup.incoming(kind, ext, picture, {
+      onHit: (power) => {
+        if (!hits++) shake = reduce ? 0 : 1;
+        onHit?.(power);
+      },
     });
-    while (fired < sim.hits.length) onHit?.(sim.hits[fired++].power);
+    trayLight.intensity = 0;
     onSettle?.();
   }
 
@@ -413,13 +394,16 @@ export async function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
     view.half += (shot.half - view.half) * ease;
     placeCamera();
     pinScreen();
-    slotGlow.emissiveIntensity = selected && !busy && !item ? 1.3 + Math.sin(now / 220) : 0;
+    slotGlow.emissiveIntensity = selected && !busy ? 1.3 + Math.sin(now / 220) : 0;
     if (tweens.size) renderer.shadowMap.needsUpdate = true;
     if (!reduce) for (const a of animated) a.update?.(now / 1000);
     show.update(reduce ? 0 : now / 1000, reduce ? 1 : step / 60);
+    pickup.update();
     for (const u of updaters) u(reduce ? 0 : now / 1000, busy, step / 60);
     seasons.update(reduce ? 0 : now / 1000, step / 60, busy);
+    behind?.update(seasons.get(), step / 60);
     deco.update(reduce ? 0 : now / 1000, busy, view.k);
+    air.update(reduce ? 0 : now / 1000, renderer.domElement.height * camera.projectionMatrix.elements[5] * 0.5);
     if (post) post.render(now / 1000); else renderer.render(scene, camera);
     // a slower graphics chip gets the lighter look
     if (!busy && quality === 'high' && frames < 240 && now > 4000 && !document.hidden) {
@@ -441,7 +425,12 @@ export async function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
   offscreen.dispose();
   requestAnimationFrame(frame);
 
+  /** The thing that just fell takes on the kept file it stands for. */
+  const shelve = (record) => pickup.add(record);
+
   return {
+    shelve,
+    shelf: pickup,
     scene,
     screen,
     deco,
@@ -453,7 +442,7 @@ export async function createStreet(canvas, { onSlot, onTake, onPon } = {}) {
     panel,
     seasons,
     time,
-    select(id) { show.use(id); selected = id; mode = id ? 'screen' : 'street'; if (id) view.want = 0; },
+    select(id) { show.use(id); selected = id; mode = id ? 'screen' : 'street'; if (id) view.want = view.home = Math.round(view.yaw / TURN) * TURN; }, // the short way round
     setBusy(v) { busy = v; show.cook(v); post?.setQuality?.(v ? 'low' : quality); renderer.shadowMap.needsUpdate = true; },
     lookAt(shot) { mode = selected ? shot : 'street'; },
   };

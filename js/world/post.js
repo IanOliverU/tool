@@ -44,7 +44,7 @@ uniform vec3 uSunDir;
 uniform vec4 uRoof; // roof height, roof z0, roof z1, lane half length
 
 #define AO_SAMPLES 14
-#define AO_RADIUS 0.6
+#define AO_RADIUS 0.75
 #define STEPS 22
 #define MARCH_FAR 22.0
 #define RAY_SAMPLES 18
@@ -168,6 +168,7 @@ uniform vec3 uSunDir;
 uniform float uFx, uAo, uHaze, uShafts;
 // time of day tints (js/daytime.js)
 uniform vec3 uHazeCool, uHazeWarm, uSunCol;
+uniform float uAir;
 
 /* Upsample the half-res buffer without bleeding across depth edges. */
 vec3 gathered(float z) {
@@ -215,6 +216,8 @@ void main() {
   float warm = pow(clamp(toSun * 0.5 + 0.5, 0.0, 1.0), 2.0);
   vec3 hazeColor = mix(uHazeCool, uHazeWarm, warm);
   c = mix(c, hazeColor, haze);
+  // aerial perspective: the far end of the lane and the city behind it wash into the light
+  if (!sky) c = mix(c, hazeColor * 1.1, uAir * smoothstep(7.0, 45.0, len));
 
   // forward scattering, with a floor so shafts still read when the sun is behind the viewer
   float gg = 0.55;
@@ -280,6 +283,9 @@ varying vec2 vUv;
 uniform sampler2D tColor, tBloom;
 uniform vec2 uRes;
 uniform float uTime, uBloom;
+// the hour's and season's grade (js/daytime.js)
+uniform vec3 uGain, uLift;
+uniform float uSat, uCon;
 
 vec3 toSRGB(vec3 c) {
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
@@ -306,6 +312,10 @@ void main() {
   c *= mix(vec3(1.0), vec3(1.045, 1.005, 0.93), high);
   c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.06);
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.12);
+  c = c * uGain + uLift * (1.0 - c);
+  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSat);
+  c = clamp(c, 0.0, 1.0);
+  c = mix(c, c * c * (3.0 - 2.0 * c), uCon);
 
   c *= 1.0 - 0.3 * smoothstep(0.2, 1.15, r2);
 
@@ -368,7 +378,7 @@ export function createPost(renderer, scene, camera) {
   const composite = material(COMPOSITE, {
     ...view, uSunDir: sunDir,
     tColor: u(null), tDepth: u(null), tGather: u(null), uSize: u(new T.Vector2()),
-    uFx: u(1), uAo: u(0.9), uHaze: u(0.011), uShafts: u(1),
+    uFx: u(1), uAo: u(1), uHaze: u(0.011), uShafts: u(1), uAir: u(0),
     uHazeCool: u(new T.Vector3(0.22, 0.17, 0.2)), uHazeWarm: u(new T.Vector3(0.95, 0.52, 0.24)), uSunCol: u(new T.Vector3(1.0, 0.6, 0.28)),
   });
   const down = material(DOWN, { tSrc: u(null), uTexel: u(new T.Vector2()), uFirst: u(0), uExposure: u(1) });
@@ -376,6 +386,7 @@ export function createPost(renderer, scene, camera) {
   const final = material(FINAL, {
     tColor: u(null), tBloom: u(null), uRes: u(new T.Vector2()), uTime: u(0), uBloom: u(0.2),
     toneMappingExposure: u(1),
+    uGain: u(new T.Vector3(1, 1, 1)), uLift: u(new T.Vector3()), uSat: u(1), uCon: u(0),
   });
 
   /* ---------- targets ---------- */
@@ -523,7 +534,8 @@ export function createPost(renderer, scene, camera) {
   return {
     /** Live tuning knobs, each { value }. */
     params: { ao: composite.uniforms.uAo, haze: composite.uniforms.uHaze, shafts: composite.uniforms.uShafts, bloom: final.uniforms.uBloom,
-      sunDir, hazeCool: composite.uniforms.uHazeCool, hazeWarm: composite.uniforms.uHazeWarm, sunCol: composite.uniforms.uSunCol },
+      sunDir, hazeCool: composite.uniforms.uHazeCool, hazeWarm: composite.uniforms.uHazeWarm, sunCol: composite.uniforms.uSunCol,
+      air: composite.uniforms.uAir, gain: final.uniforms.uGain, lift: final.uniforms.uLift, sat: final.uniforms.uSat, con: final.uniforms.uCon },
     render(seconds = 0) {
       if (disposed) return;
       if (!broken) {

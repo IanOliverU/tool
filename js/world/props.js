@@ -106,7 +106,7 @@ export function buildProps(root) {
     let y = h * 0.06;
     for (const [text, share, color] of rows) {
       const rh = (h * 0.88 * share) / total;
-      words(g, text, w / 2, y + rh / 2, w * 0.9, Math.round(rh * 0.82), color || fg);
+      words(g, text, w / 2, y + rh / 2, border ? w - Math.max(2, h * 0.04) * 7 : w * 0.9, Math.round(rh * 0.82), color || fg);
       y += rh;
     }
   };

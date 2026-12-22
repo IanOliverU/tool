@@ -141,6 +141,48 @@ export function buildNight(scene, lanterns) {
   signGlow.position.set(RAMEN_X, 2.52, Z0 + 0.17);
   root.add(signGlow);
 
+  // the canopy tubes throwing soft light down through the night air (tubes() in architecture.js)
+  const xs = [];
+  for (let k = -8; k <= 8; k++) if (Math.abs(k * 2.4) <= 19.3) xs.push(k);
+  const beamGeo = new T.CylinderGeometry(0.34, 1, 1, 24, 1, true);
+  beamGeo.setAttribute('aLate', new T.InstancedBufferAttribute(new Float32Array(xs.map((k) => (k % 3 ? 0 : 1))), 1));
+  const beams = new T.InstancedMesh(beamGeo, new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+    uniforms: { uK: { value: 0 }, uShut: { value: 0 } },
+    vertexShader: /* glsl */`
+      attribute float aLate;
+      uniform float uShut;
+      varying vec3 vN, vView;
+      varying float vY, vOn;
+      void main() {
+        vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        // normals of the squashed cone
+        vN = normalize(normalMatrix * (normal / vec3(instanceMatrix[0][0], instanceMatrix[1][1], instanceMatrix[2][2])));
+        vView = -mv.xyz;
+        vY = position.y + 0.5;
+        vOn = mix(1.0, aLate, uShut);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uK;
+      varying vec3 vN, vView;
+      varying float vY, vOn;
+      void main() {
+        float core = pow(abs(dot(normalize(vN), normalize(vView))), 2.5);
+        float a = core * vY * vY * smoothstep(0.0, 0.25, vY) * smoothstep(0.6, 2.2, length(vView));
+        gl_FragColor = vec4(vec3(1.0, 0.82, 0.55) * a * uK * vOn, 1.0);
+      }`,
+  }), xs.length);
+  const drop = 2.2;
+  xs.forEach((k, i) => {
+    put.position.set(k * 2.4, 2.76 - drop / 2, 1.6);
+    put.scale.set(1.05, drop, 0.55);
+    put.updateMatrix();
+    beams.setMatrixAt(i, put.matrix);
+  });
+  beams.frustumCulled = false;
+  root.add(beams);
+
   const fade = (o, hex, k) => { o.material.color.set(hex).multiplyScalar(k); o.visible = k > 0.005; };
   /** n: the blended hour values from daytime.js. night 0..1 is after dark, shut 0..1 is closing time. */
   function set(n) {
@@ -152,6 +194,10 @@ export function buildNight(scene, lanterns) {
     fade(haloShut, 0xff8038, 0.42 * night * (1 - 0.92 * shut));
     fade(haloOpen, 0xff8038, 0.42 * night);
     fade(signGlow, 0xff3418, 0.3 * shut);
+    const dark = Math.max(night, n.stars || 0);
+    beams.material.uniforms.uK.value = 0.13 * dark;
+    beams.material.uniforms.uShut.value = shut;
+    beams.visible = dark > 0.01;
     fill.color.set(0xffb070).lerp(tint.set(0x6f8fe0), shut);
     fill.intensity = night * (0.42 - 0.1 * shut);
     roll(shut);

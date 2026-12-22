@@ -5,7 +5,9 @@ import { coverArt } from './cover.js';
 import { player } from './player.js';
 import { watchHints } from './tips.js';
 import { duckMusic } from './music.js';
-import { press, coin, finished, oops } from './sounds.js';
+import { press, finished, oops } from './sounds.js';
+import { morph } from './coin/morph.js';
+import { shelf } from './shelf/store.js';
 import { workStart, workStop, release, tray, settle } from './vendsfx.js';
 
 // one set of line icons: same stroke, same round ends, one vermilion detail each
@@ -308,9 +310,30 @@ export function createVend(street, products) {
 
   /** What to print on the object in the machine: the image itself, or a song's cover. */
   const picture = async (blob) => {
-    const art = blob.type.startsWith('image/') ? blob : blob.type.startsWith('video/') ? null : await coverArt(blob);
+    if (blob.type.startsWith('video/')) return still(blob);
+    const art = blob.type.startsWith('image/') ? blob : await coverArt(blob);
     return art ? createImageBitmap(art).catch(() => null) : null;
   };
+  /** One frame from a video, for the film in the window; null if the browser can't play it quickly. */
+  const still = (blob) => new Promise((resolve) => {
+    const v = document.createElement('video'), url = URL.createObjectURL(blob);
+    let done = false;
+    const end = (p) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      v.onloadeddata = v.onseeked = v.onerror = null;
+      v.removeAttribute('src'); v.load();
+      URL.revokeObjectURL(url);
+      resolve(p);
+    };
+    const timer = setTimeout(end, 1500, null);
+    v.muted = true; v.preload = 'auto';
+    v.onerror = () => end(null);
+    v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 0) / 4); };
+    v.onseeked = () => createImageBitmap(v).then(end, () => end(null));
+    v.src = url;
+  });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   /* ---------- 3. spin ---------- */
@@ -320,6 +343,10 @@ export function createVend(street, products) {
     stage = 'spin';
     street.screen('受付中…');
     const opts = { ...controls.vals };
+    // your file turns into the coin while it is still on the screen
+    const coinExt = ext(items[0].file.name).toUpperCase().slice(0, 4);
+    const thumb = (current === items[0] && screen.querySelector('.preview > img, .preview > video')) || screen.querySelector('.files li');
+    const from = await morph({ panel: screen, ext: coinExt, thumb }).catch(() => null);
     const title = el('div', { class: 'name' });
     const count = el('p', { class: 'count' });
     bar.style.width = '0';
@@ -327,8 +354,7 @@ export function createVend(street, products) {
     show('spin', header(null, 2), ask(2, '処理中です。しばらくお待ちください', 'Working. Please keep this tab open'), count, title, el('div', { class: 'bar' }, bar), status);
     street.lookAt('spin');
     try {
-      coin();
-      await street.insert(ext(items[0].file.name).toUpperCase().slice(0, 4));
+      await street.insert(coinExt, from);
       pon.say(...WORKING[meta.id], 'work');
       street.setBusy(true);
       const started = performance.now();
@@ -394,6 +420,7 @@ export function createVend(street, products) {
       onSettle: () => { settle(); setTimeout(finished, 250); },
     });
     p?.close?.();
+    await keep();
     await wait(450);
     busy = false;
     taken();
@@ -419,6 +446,17 @@ export function createVend(street, products) {
   function save(it) {
     if (!it.out) return;
     download(it.out.blob, `${it.name || baseName(it.out.name)}.${ext(it.out.name)}`);
+  }
+  /** Every finished file is kept in the pick-up tray for a day, so it can be previewed and saved later. */
+  async function keep() {
+    let newest = null;
+    for (const it of items.filter((i) => i.out)) {
+      const name = `${it.name || baseName(it.out.name)}.${ext(it.out.name)}`;
+      try { newest = await shelf.add({ blob: it.out.blob, name, tool: meta.id }); }
+      catch (e) { console.warn('could not keep the file', e); }
+    }
+    // if nothing could be kept, the object that fell stays where it is
+    if (newest) await street.shelve(newest);
   }
   function take() {
     items.filter((i) => i.out).forEach((it, n) => setTimeout(() => save(it), n * 350));

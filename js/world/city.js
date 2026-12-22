@@ -23,6 +23,7 @@ function makeSky() {
       uCloudLit: { value: new T.Color('#ffd2a0') },
       uCloudShade: { value: new T.Color('#8b7398') },
       uDeep: { value: new T.Color('#6d5258') },
+      uCityLit: { value: 0 },
     },
     vertexShader: /* glsl */`
       varying vec3 vDir;
@@ -31,7 +32,7 @@ function makeSky() {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform float uTime;
+      uniform float uTime, uCityLit;
       uniform vec3 uSun, uHaze, uHazeSun, uLow, uMid, uTop, uCloudLit, uCloudShade, uDeep;
       varying vec3 vDir;
       float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -82,9 +83,26 @@ function makeSky() {
           cloudA = a;
         }
 
+        // far off, two ranks of rooftops standing in the haze, with a few windows after dark
+        float town = 0.0;
+        float az = atan(d.z, d.x);
+        for (int i = 0; i < 2; i++) {
+          float fi = float(i);
+          float cell = az * (38.0 - fi * 14.0) + fi * 7.3;
+          float r = hash(vec2(floor(cell), 3.0 + fi));
+          float top = 0.052 - fi * 0.026 + r * r * (0.05 - fi * 0.022) + step(0.9, r) * 0.022;
+          float m = (1.0 - smoothstep(top - 0.0015, top + 0.0015, h)) * step(-0.03, h);
+          vec3 tone = mix(horizon, mix(uCloudShade, uTop, 0.3), 0.24 + fi * 0.26);
+          vec2 win = vec2(fract(cell) * 6.0, h * 300.0);
+          float on = step(0.86, hash(floor(win) + floor(cell) * 13.0)) * step(0.25, fract(win.x)) * step(fract(win.x), 0.75) * step(0.3, fract(win.y));
+          tone += vec3(0.9, 0.6, 0.28) * on * uCityLit * (0.25 + fi * 0.2);
+          col = mix(col, tone, m);
+          town = max(town, m);
+        }
+
         // the sun itself (far above 1 so it blooms)
         float disc = smoothstep(0.99945, 0.99968, mu);
-        col += vec3(22.0, 12.5, 5.0) * disc * (1.0 - cloudA * 0.8);
+        col += vec3(22.0, 12.5, 5.0) * disc * (1.0 - cloudA * 0.8) * (1.0 - town);
 
         // below the horizon: haze, then warm shade (this matters for the environment map)
         vec3 below = mix(horizon, uDeep, smoothstep(0.04, 0.4, -h));
@@ -939,7 +957,9 @@ function skyline(p, K, rnd) {
       const a = ((i + rnd() * 0.8) / b.n) * Math.PI * 2;
       const r = b.r0 + rnd() * (b.r1 - b.r0);
       const x = Math.sin(a) * r, z = Math.cos(a) * r;
-      const w = 3 + rnd() * 6, h = b.h[0] + Math.pow(rnd(), 1.7) * (b.h[1] - b.h[0]);
+      const w = 3 + rnd() * 6;
+      let h = b.h[0] + Math.pow(rnd(), 1.7) * (b.h[1] - b.h[0]);
+      if (Math.cos(a) > 0.85) h = Math.min(h, 8 + (r - 56) * 0.05); // and nothing tall in front of the mountain
       const g = group(p, x, GROUND, z, a + Math.PI + (rnd() - 0.5) * 0.5); // local +z faces the middle
       const m = mats[Math.floor(rnd() * 3)];
       surf(g, w, h, m, 0, h / 2, 1.5, 0, 9, 12, rnd(), 0);
@@ -1006,24 +1026,6 @@ function makeBirds(root) {
 
 function makeAir(root) {
   const rnd = random(123);
-  const dot = tex(32, 32, (g) => {
-    const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grad; g.fillRect(0, 0, 32, 32);
-  });
-  const N = 420;
-  const home = new Float32Array(N * 4), pos = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) home.set([-9 + rnd() * 18, 0.15 + rnd() * 2.8, -0.4 + rnd() * 3.8, rnd() * 100], i * 4);
-  const geom = new T.BufferGeometry();
-  geom.setAttribute('position', new T.BufferAttribute(pos, 3).setUsage(T.DynamicDrawUsage));
-  const motes = new T.Points(geom, new T.PointsMaterial({
-    map: dot, color: new T.Color('#ffd9a0').multiplyScalar(1.6), size: 0.012, transparent: true, opacity: 0.55,
-    blending: T.AdditiveBlending, depthWrite: false,
-  }));
-  motes.frustumCulled = false;
-  motes.userData.dynamic = true;
-  root.add(motes);
-
   const shape = new T.Shape();
   shape.moveTo(0, -0.5); shape.bezierCurveTo(0.55, -0.2, 0.45, 0.45, 0.08, 0.5); shape.lineTo(0, 0.36); shape.lineTo(-0.08, 0.5); shape.bezierCurveTo(-0.45, 0.45, -0.55, -0.2, 0, -0.5);
   const P = 90;
@@ -1044,13 +1046,6 @@ function makeAir(root) {
   const d = new T.Object3D();
   const wrap = (v, n) => ((v % n) + n) % n;
   return (t) => {
-    for (let i = 0; i < N; i++) {
-      const k = i * 4, ph = home[k + 3];
-      pos[i * 3] = home[k] + Math.sin(t * 0.19 + ph) * 0.35;
-      pos[i * 3 + 1] = home[k + 1] + Math.sin(t * 0.27 + ph * 1.7) * 0.18;
-      pos[i * 3 + 2] = home[k + 2] + Math.cos(t * 0.16 + ph * 2.3) * 0.25;
-    }
-    geom.attributes.position.needsUpdate = true;
     seeds.forEach((s, i) => {
       d.position.set(
         -11 + wrap(s.x + t * s.drift + Math.sin(t * 0.7 + s.ph) * 0.3, 22),
@@ -1136,14 +1131,16 @@ export function buildCity(root) {
     const cx = x + w / 2;
     const z = 22.5 + rnd() * 1.5;
     // lower in the middle so the city opens up in layers
-    const floors = 2 + Math.floor(rnd() * (Math.abs(cx) < 14 ? 2 : 4));
+    let floors = 2 + Math.floor(rnd() * (Math.abs(cx) < 14 ? 2 : 4));
+    const open = Math.abs(cx) < 11; // the view to Fuji (behind.js) stays low
+    if (open) floors = 2;
     if (i % 4 === 2 && floors < 4) {
       house(p, K, rnd, { x: cx, z, w: w - 0.6, d: 5, top: GROUND + 5.6, style: (i * 5) % 8, tiles: i });
     } else {
       block(p, K, rnd, { x: cx, z, w, d: 5, floors, style: (i * 5 + 2) % 8, detail: Math.abs(cx) < 30 ? 2 : 1 });
       const top = GROUND + floors * 3;
       if (i % 2 === 0) vSign(p, K, i, cx - w / 2 + 0.7, top - 1.6, z - 2.95, Math.PI / 2);
-      if (i % 3 === 1) billboard(p, K, i, cx, top + 0.25, z - 1.8, Math.min(w - 1, 5), Math.PI, i % 2);
+      if (i % 3 === 1 && !open) billboard(p, K, i, cx, top + 0.25, z - 1.8, Math.min(w - 1, 5), Math.PI, i % 2);
     }
     x += w + 0.35 + rnd() * 0.5;
     i++;
@@ -1160,10 +1157,12 @@ export function buildCity(root) {
       const w = [6, 6, 9, 9][Math.floor(rnd() * 4)];
       const cx = bx + w / 2;
       if (!(z < 40 && cx > -18 && cx < -5)) {
-        const floors = n0 + Math.floor(rnd() * (n1 - n0 + 1)) + (rnd() < 0.08 ? 3 : 0);
+        let floors = n0 + Math.floor(rnd() * (n1 - n0 + 1)) + (rnd() < 0.08 ? 3 : 0);
+        const open = Math.abs(cx) < (z - 2.7) * 0.55; // the view to Fuji again
+        if (open) floors = Math.min(floors, z < 40 ? 2 : 3);
         const zz = z + rnd() * 3 - 1.5;
         block(p, K, rnd, { x: cx, z: zz, w, d: 5, floors, style: Math.floor(rnd() * 8), detail: rnd() < 0.55 ? 1 : 0 });
-        if (rnd() < 0.18) billboard(p, K, Math.floor(rnd() * 8), cx, GROUND + floors * 3 + 0.3, zz - 1.8, 5, Math.PI, rnd() < 0.5);
+        if (!open && rnd() < 0.18) billboard(p, K, Math.floor(rnd() * 8), cx, GROUND + floors * 3 + 0.3, zz - 1.8, 5, Math.PI, rnd() < 0.5);
       }
       bx += w + 0.6 + rnd() * 1.4;
     }
@@ -1208,7 +1207,7 @@ export function buildCity(root) {
   /* --- utility poles and their wires --- */
   const nearPoles = [-27, -13.5, -5.6, 7.4, 17.5, 29].map((px, k) => pole(p, K, px, 4.15, [4.6, 4.9, 4.5, 4.8, 4.5, 4.7][k], k !== 2 && k !== 4));
   for (let k = 0; k + 1 < nearPoles.length; k++) wireRun(p, K, nearPoles[k], nearPoles[k + 1], rnd, 0.16, 0.007);
-  const farPoles = [-44, -29, -15, -1, 13, 27, 43].map((px) => pole(p, K, px, 19.3, 3.2 + rnd() * 0.6, rnd() < 0.7));
+  const farPoles = [-44, -29, -15, -9, 13, 27, 43].map((px) => pole(p, K, px, 19.3, 3.2 + rnd() * 0.6, rnd() < 0.7));
   for (let k = 0; k + 1 < farPoles.length; k++) wireRun(p, K, farPoles[k], farPoles[k + 1], rnd, 0.22, 0.01);
   // service drops crossing the view
   for (const [a, b] of [

@@ -3,7 +3,7 @@
 // paint() to set everything seasons do not own (sun direction, sky extras, haze colour, lit things).
 //   set('auto' | name), get() current time, mode() the saved choice
 // Cross-fades in about 1.2 s. Nothing is allocated per frame.
-import { LAYOUT, lightPool } from './world/kit.js';
+import { lightPool } from './world/kit.js';
 
 export const TIMES = ['early', 'morning', 'noon', 'afternoon', 'dusk', 'evening', 'night', 'midnight'];
 const KEY = 'kitbag-time';
@@ -22,9 +22,12 @@ const DEFAULTS = {
   lamp: 1, sign: 1, emi: 1, fill: 1, pool: 1, street: 0, lantern: 1, fly: 1, stars: 0, moon: 0, disc: 1, glow: 1,
   mix: 0, sunMix: 0, spillMix: 0, win: 0,
   night: 0, shut: 0, // after dark (world/night.js), and closing time
+  // the grade, and how much the distance washes into the haze
+  sat: 1, con: 0, air: 0, gain: [1, 1, 1], lift: [0, 0, 0],
 };
 const PROFILES = {
   early: {
+    sat: 0.98, con: 0.05, air: 0.38, gain: [1.0, 0.98, 1.03], lift: [0.012, 0.008, 0.02],
     khemi: 0.95, ksun: 0.45, kspill: 1.3, kenv: 0.6, khaze: 1.8, kbloom: 0.95, kshafts: 0.7, kemis: 0.6,
     lamp: 1.0, sign: 0.9, emi: 0.95, fill: 0.7, pool: 0.9, street: 0.35, lantern: 0.95, fly: 0.3, disc: 0.5, glow: 0.7,
     mix: 0.85, sunMix: 0.8, win: 0.1, dir: [0.72, 0.24, 0.62],
@@ -33,6 +36,7 @@ const PROFILES = {
     hazeCool: [0.3, 0.32, 0.46], hazeWarm: [0.85, 0.55, 0.52], sunCol: [1.0, 0.6, 0.52], tint: [0.76, 0.76, 0.95], far: [0.68, 0.72, 1.0],
   },
   morning: {
+    sat: 1.05, con: 0.14, air: 0.2, gain: [1.01, 1.01, 1.02], lift: [0.002, 0.006, 0.012],
     khemi: 1.4, ksun: 0.8, kspill: 0.8, kexposure: 0.98, khaze: 0.8, kbloom: 0.8, kshafts: 0.7, kemis: 0.8,
     lamp: 0.55, sign: 0.6, emi: 0.4, fill: 0.6, pool: 0.15, lantern: 0.5, fly: 0.15, disc: 0.8, glow: 0.45,
     mix: 0.9, sunMix: 0.9, spillMix: 0.6, dir: [0.5, 0.56, 0.66],
@@ -41,6 +45,7 @@ const PROFILES = {
     hazeCool: [0.36, 0.46, 0.66], hazeWarm: [0.8, 0.74, 0.66], sunCol: [1.0, 0.86, 0.66], tint: [1.0, 1.02, 1.05], far: [0.95, 1.15, 1.4],
   },
   noon: {
+    sat: 1.06, con: 0.08, air: 0.14, gain: [1.02, 1.02, 1.0],
     khemi: 1.7, ksun: 1.02, kspill: 0.6, kexposure: 0.95, kenv: 1.1, khaze: 0.55, kbloom: 0.6, kshafts: 0.45, kemis: 0.8,
     lamp: 0.45, sign: 0.55, emi: 0.3, fill: 0.55, pool: 0, lantern: 0.45, fly: 0, glow: 0.3,
     mix: 0.92, sunMix: 0.95, spillMix: 0.8, dir: [-0.14, 0.9, 0.42],
@@ -49,21 +54,24 @@ const PROFILES = {
     hazeCool: [0.4, 0.55, 0.78], hazeWarm: [0.75, 0.78, 0.82], sunCol: [1.0, 0.95, 0.86], tint: [1.05, 1.07, 1.1], far: [1.0, 1.25, 1.55],
   },
   afternoon: {
-    khemi: 1.25, kspill: 0.85, kexposure: 0.98, khaze: 0.85, kbloom: 0.8, kshafts: 0.9,
+    sat: 1.08, con: 0.22, air: 0.24, gain: [1.05, 1.0, 0.94], lift: [0, 0.002, 0.01],
+    khemi: 1.15, ksun: 1.08, kspill: 0.85, kexposure: 0.98, khaze: 0.85, kbloom: 0.85, kshafts: 1.2,
     lamp: 0.6, sign: 0.65, emi: 0.5, fill: 0.7, pool: 0.25, lantern: 0.6, fly: 0.2, disc: 0.9, glow: 0.7,
-    mix: 0.6, sunMix: 0.55, spillMix: 0.3, dir: [-0.55, 0.62, 0.56],
+    mix: 0.6, sunMix: 0.55, spillMix: 0.3, dir: [-0.6, 0.5, 0.62],
     hemiSky: '#cadcfc', hemiGnd: '#7a5c42', sun: '#ffe0b4', spill: '#ffecd4',
     skyLow: '#f0d8bc', skyMid: '#88b0e4', skyTop: '#3264b8', skyHaze: '#e4d4c4', skyHazeSun: '#ffdca4', cloudLit: '#fff0d8', cloudShade: '#9498b8', skyDeep: '#806c64',
     hazeCool: [0.3, 0.34, 0.48], hazeWarm: [0.95, 0.68, 0.4], sunCol: [1.0, 0.76, 0.46], tint: [1.02, 1.0, 0.98], far: [1.0, 1.08, 1.2],
   },
   dusk: {
+    sat: 1.04, con: 0.13, air: 0.28, gain: [1.045, 0.995, 0.93], lift: [0.002, 0.002, 0.016],
     lamp: 1.05, sign: 1.05, emi: 1.2, pool: 1.1, street: 0.25, lantern: 1.05, win: 0.15,
-    dir: LAYOUT.sun.toArray(),
+    dir: [-0.62, 0.31, 0.72], khemi: 0.98, ksun: 1.0, kshafts: 1.3, kbloom: 1.1,
     hemiSky: '#c4b4d8', hemiGnd: '#5a3a26', sun: '#ffb372', spill: '#ffe2b4',
     skyLow: '#e3a9a6', skyMid: '#97a0c8', skyTop: '#4668a8', skyHaze: '#d9a896', skyHazeSun: '#ffbe72', cloudLit: '#ffd2a0', cloudShade: '#8b7398', skyDeep: '#6d5258',
     hazeCool: [0.22, 0.17, 0.2], hazeWarm: [0.95, 0.52, 0.24], sunCol: [1.0, 0.6, 0.28], tint: [1, 1, 1], far: [1, 1, 1],
   },
   evening: {
+    sat: 1.08, con: 0.1, air: 0.18, gain: [1.02, 0.98, 1.04], lift: [0.008, 0.004, 0.016],
     khemi: 0.95, ksun: 0.2, kspill: 1.15, kexposure: 1.04, kenv: 0.45, khaze: 0.8, kbloom: 1.2, kshafts: 0.25, kemis: 0.3,
     lamp: 1.2, sign: 1.1, emi: 1.8, fill: 0.8, pool: 1.5, street: 0.75, lantern: 1.25, fly: 1.3, stars: 0.35, moon: 0.6, disc: 0, glow: 0.35,
     mix: 0.9, sunMix: 0.9, spillMix: 0.3, win: 1, dir: [-0.62, 0.3, 0.72],
@@ -72,6 +80,7 @@ const PROFILES = {
     hazeCool: [0.06, 0.07, 0.17], hazeWarm: [0.34, 0.14, 0.14], sunCol: [0.8, 0.4, 0.4], tint: [0.62, 0.6, 0.82], far: [0.34, 0.34, 0.56],
   },
   night: {
+    sat: 1.06, con: 0.1, air: 0.1, gain: [0.97, 1.0, 1.06], lift: [0, 0.003, 0.01],
     khemi: 1.4, ksun: 0.28, kspill: 1.15, kexposure: 1.05, kenv: 0.26, khaze: 0.6, kbloom: 1.4, kshafts: 0.15, kemis: 0.12,
     lamp: 1.2, sign: 1.05, emi: 1.8, fill: 0.72, pool: 1.15, street: 0.45, lantern: 1.25, fly: 1.4, stars: 1, moon: 1, disc: 0, glow: 0,
     mix: 1, sunMix: 1, spillMix: 0.2, win: 1.25, night: 1, dir: [-0.4, 0.68, 0.62],
@@ -80,6 +89,7 @@ const PROFILES = {
     hazeCool: [0.018, 0.026, 0.062], hazeWarm: [0.06, 0.06, 0.11], sunCol: [0.3, 0.4, 0.75], tint: [0.34, 0.4, 0.62], far: [0.12, 0.16, 0.34],
   },
   midnight: {
+    sat: 1.0, con: 0, air: 0.1, gain: [0.95, 0.99, 1.08], lift: [0.004, 0.008, 0.018],
     khemi: 1.4, ksun: 0.36, kspill: 1.0, kexposure: 1.05, kenv: 0.18, khaze: 0.6, kbloom: 1.35, kshafts: 0.1, kemis: 0.08,
     lamp: 1.05, sign: 0.75, emi: 1.25, fill: 0.45, pool: 1.0, street: 0.12, lantern: 0.95, fly: 1.2, stars: 1, moon: 1, disc: 0, glow: 0,
     mix: 1, sunMix: 1, spillMix: 0.4, win: 0.35, night: 1, shut: 1, dir: [0.35, 0.76, 0.55],
@@ -90,7 +100,9 @@ const PROFILES = {
 };
 
 const COLORS = ['hemiSky', 'hemiGnd', 'sun', 'spill', 'skyLow', 'skyMid', 'skyTop', 'skyHaze', 'skyHazeSun', 'cloudLit', 'cloudShade', 'skyDeep'];
-const TRIPLES = ['dir', 'hazeCool', 'hazeWarm', 'sunCol', 'tint', 'far'];
+const TRIPLES = ['dir', 'hazeCool', 'hazeWarm', 'sunCol', 'tint', 'far', 'gain', 'lift'];
+// a slight cast for each season, multiplied into the hour's gain
+const SEASON_GAIN = { spring: [1.02, 0.99, 1.01], summer: [1.0, 1.01, 0.99], autumn: [1.03, 0.99, 0.95], winter: [0.97, 1.0, 1.04] };
 // season value -> the hour's multiplier for it
 const SCALED = { hemiI: 'khemi', sunI: 'ksun', spillI: 'kspill', exposure: 'kexposure', env: 'kenv', haze: 'khaze', bloom: 'kbloom', shafts: 'kshafts', emisI: 'kemis' };
 
@@ -260,6 +272,26 @@ export function createDaytime({ T, scene, renderer, sun, sky, getPost, night }) 
     sky.material.needsUpdate = true;
   }
 
+  /* ---------- reflections: metal and glass mirror the sky of the hour, redrawn once a change settles ---------- */
+  let envScene = null, envTarget = null, envTimer = 0, envShown = '';
+  function reflectSky(n) {
+    // after dark the baked golden sky stays: the night sky alone would leave the metal black
+    if (!skyU || n.night > 0.5) return;
+    const sig = skyU.uTop.value.getHexString() + skyU.uHazeSun.value.getHexString() + skyU.uMid.value.getHexString();
+    if (sig === envShown) return;
+    clearTimeout(envTimer);
+    envTimer = setTimeout(() => {
+      envShown = sig;
+      if (!envScene) { envScene = new T.Scene(); envScene.add(sky.clone()); }
+      const pmrem = new T.PMREMGenerator(renderer);
+      const next = pmrem.fromScene(envScene, 0.04, 0.1, 400);
+      pmrem.dispose();
+      scene.environment = next.texture;
+      envTarget?.dispose();
+      envTarget = next;
+    }, 500);
+  }
+
   const lastDir = new T.Vector3();
   const times = (c, v) => { c.r *= v.x; c.g *= v.y; c.b *= v.z; };
   const dim = (x) => 0.35 + 0.65 * Math.min(1.1, x);
@@ -277,8 +309,18 @@ export function createDaytime({ T, scene, renderer, sun, sky, getPost, night }) 
       p.sunDir.value.copy(lastDir);
       p.hazeCool.value.copy(v.hazeCool); p.hazeWarm.value.copy(v.hazeWarm); p.sunCol.value.copy(v.sunCol);
     }
+    if (p?.gain) {
+      p.air.value = n.air; p.sat.value = n.sat; p.con.value = n.con; p.lift.value.copy(v.lift);
+      const gain = p.gain.value.set(0, 0, 0);
+      for (const name in SEASON_GAIN) {
+        const s = SEASON_GAIN[name], w = weights[name];
+        gain.x += s[0] * w; gain.y += s[1] * w; gain.z += s[2] * w;
+      }
+      gain.multiply(v.gain);
+    }
     if (skyU?.uStars) {
       skyU.uSun.value.copy(v.dir);
+      if (skyU.uCityLit) skyU.uCityLit.value = n.win;
       skyU.uStars.value = n.stars; skyU.uMoon.value = n.moon; skyU.uDisc.value = n.disc; skyU.uSunGlow.value = n.glow;
     }
     winGlow.value = n.win;
@@ -300,6 +342,7 @@ export function createDaytime({ T, scene, renderer, sun, sky, getPost, night }) 
       if (late !== 1) m.color.multiplyScalar(late);
     }
     night?.set(n);
+    reflectSky(n);
     poolMat.opacity = n.street * 0.16;
     street.visible = n.street > 0.01;
     if (parts) {

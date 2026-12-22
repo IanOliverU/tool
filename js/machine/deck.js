@@ -128,10 +128,10 @@ export function buildDeck(ctx) {
 
   /* ---------- lower right: return lever, price strip, stickers ---------- */
   // coin return: a steel ring with a vermilion push cap
-  cyl(0.027, 0.008, chrome, 0.31, 0.672, F + 0.005, undefined, 24).rotation.x = Math.PI / 2;
-  cyl(0.021, 0.01, dark, 0.31, 0.672, F + 0.007, undefined, 24).rotation.x = Math.PI / 2;
-  cyl(0.016, 0.012, std(0xb0432c, { roughness: 0.35 }), 0.31, 0.672, F + 0.01, undefined, 20).rotation.x = Math.PI / 2;
-  label(0.07, 0.016, 0.31, 0.632, (g, w, h) => put(g, '返却 RETURN', w / 2, h / 2, h * 0.72, INK, { max: w * 0.96 }), { z: CARD });
+  cyl(0.027, 0.008, chrome, 0.299, 0.668, F + 0.005, undefined, 24).rotation.x = Math.PI / 2;
+  cyl(0.021, 0.01, dark, 0.299, 0.668, F + 0.007, undefined, 24).rotation.x = Math.PI / 2;
+  cyl(0.016, 0.012, std(0xb0432c, { roughness: 0.35 }), 0.299, 0.668, F + 0.01, undefined, 20).rotation.x = Math.PI / 2;
+  label(0.074, 0.018, 0.299, 0.628, (g, w, h) => put(g, '返却 RETURN', w / 2, h / 2, h * 0.72, INK, { max: w * 0.96 }), { z: CARD });
 
   // price strip: black glass with warm amber LED print
   const priceMat = new T.MeshBasicMaterial({
@@ -146,9 +146,9 @@ export function buildDeck(ctx) {
       g.fillStyle = 'rgba(255,200,120,0.35)'; g.fillRect(w * 0.285, h * 0.2, 2, h * 0.6); g.fillRect(w * 0.56, h * 0.2, 2, h * 0.6);
     }),
   });
-  box(0.27, 0.056, 0.006, chrome, 0.47, 0.668, F + 0.002);
-  box(0.262, 0.048, 0.007, dark, 0.47, 0.668, F + 0.003);
-  plane(0.25, 0.05, priceMat, 0.47, 0.668, F + 0.0075).scale.y = 0.88;
+  box(0.26, 0.056, 0.006, chrome, 0.47, 0.668, F + 0.002);
+  box(0.252, 0.048, 0.007, dark, 0.47, 0.668, F + 0.003);
+  plane(0.24, 0.05, priceMat, 0.47, 0.668, F + 0.0075).scale.y = 0.88;
 
   // hologram inspection sticker: iridescent disc
   const holo = new T.MeshBasicMaterial({
@@ -169,7 +169,7 @@ export function buildDeck(ctx) {
   });
   plane(0.05, 0.05, holo, 0.61, 0.921, F + 0.0075);
   // warning sticker: yellow triangle and a line of text
-  label(0.085, 0.034, 0.47, 0.607, (g, w, h) => {
+  label(0.095, 0.036, 0.47, 0.606, (g, w, h) => {
     g.fillStyle = '#f2c230'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#17120c'; g.fillRect(0, 0, w, h * 0.09); g.fillRect(0, h * 0.91, w, h * 0.09);
     g.beginPath(); g.moveTo(w * 0.13, h * 0.2); g.lineTo(w * 0.23, h * 0.78); g.lineTo(w * 0.03, h * 0.78); g.closePath(); g.fill();

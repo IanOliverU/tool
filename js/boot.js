@@ -62,16 +62,18 @@ function makeCover(panel) {
   cover.dataset.boot = '';
   cover.setAttribute('aria-hidden', 'true');
   const dot = div(`position:absolute;right:28px;bottom:24px;width:14px;height:14px;border-radius:50%;background:${RED};box-shadow:0 0 12px ${RED};opacity:0;`, cover);
-  const raster = div('position:absolute;inset:0;background:#2a2117 repeating-linear-gradient(to bottom,transparent 0 3px,rgba(0,0,0,.35) 3px 5px);opacity:0;transform:scaleY(0);', cover);
+  // the picture that opens is the machine's own cream, with its name on it
+  const raster = div(`position:absolute;inset:0;background:${CREAM};opacity:0;transform:scaleY(0);`, cover);
   const line = div(`position:absolute;left:0;right:0;top:50%;height:5px;margin-top:-2.5px;background:${CREAM};box-shadow:0 0 18px 3px rgba(246,239,224,.6);opacity:0;transform:scaleX(0);`, cover);
-  const mark = div(`position:relative;display:flex;flex-direction:column;align-items:center;gap:22px;color:${CREAM};opacity:0;font-family:"Noto Sans JP",sans-serif;`, cover);
-  div(`width:108px;height:108px;display:grid;place-items:center;border-radius:18px;background:${RED};color:#fff;font-weight:700;font-size:66px;line-height:1;`, mark).textContent = '道';
-  const track = div('width:280px;height:6px;background:#332a1f;overflow:hidden;', mark);
-  const fill = div(`width:100%;height:100%;background:${CREAM};transform-origin:0 50%;transform:scaleX(0);`, track);
-  const word = div('text-align:center;font-weight:700;font-size:28px;line-height:1.5;', mark);
-  word.innerHTML = '<span lang="ja">起動中</span><small style="display:block;font:400 17px/1.4 \'Geist Mono\',monospace;color:#9d917c;letter-spacing:.08em">starting up</small>';
+  const mark = div(`position:relative;display:flex;flex-direction:column;align-items:center;gap:20px;color:#2b211c;opacity:0;font-family:"Noto Sans JP",sans-serif;`, cover);
+  const name = div('display:flex;align-items:center;gap:22px;', mark);
+  div(`width:92px;height:92px;display:grid;place-items:center;border-radius:16px;background:${RED};color:#fff;font-weight:700;font-size:56px;line-height:1;`, name).textContent = '道';
+  div('font:700 84px/1 "Geist Mono",monospace;letter-spacing:-.03em;', name).textContent = 'kitbag';
+  const word = div('font-size:24px;letter-spacing:.14em;color:#8a7a66;', mark);
+  word.lang = 'ja';
+  word.textContent = 'いらっしゃいませ';
   panel.append(cover);
-  return { cover, dot, raster, line, mark, fill };
+  return { cover, dot, raster, line, mark };
 }
 
 /* ---------- the timeline ---------- */
@@ -101,9 +103,8 @@ function paintScreen(s, t) {
   s.line.style.transform = `scaleX(${1 - (1 - span(t, 1400, 1580)) ** 3})`;
   const open = span(t, 1600, 1780);
   s.raster.style.transform = `scaleY(${open})`;
-  s.raster.style.opacity = t < 1600 ? 0 : cuts(t, [[1600, 0.8], [1850, 0.4]]);
+  s.raster.style.opacity = t < 1600 ? 0 : cuts(t, [[1600, 0.75], [1850, 1]]);
   s.mark.style.opacity = span(t, 1880, 2040);
-  s.fill.style.transform = `scaleX(${1 - (1 - span(t, 1950, 2550)) ** 2})`;
   // then the menu shows through
   s.cover.style.opacity = 1 - span(t, 2650, TOTAL);
 }

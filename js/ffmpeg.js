@@ -1,6 +1,6 @@
 // Lazy-loaded ffmpeg.wasm (single-threaded core, no special server headers required).
 import { FFmpeg } from '../vendor/ffmpeg/index.js';
-import { fetchFile, toBlobURL } from '../vendor/util/index.js';
+import { toBlobURL } from '../vendor/util/index.js';
 
 const CORE = window.KITBAG_FFMPEG_CORE || 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm';
 
@@ -40,18 +40,22 @@ export function convert(file, outExt, args, mime, progress) {
     const outName = `out_${id}.${outExt}`;
     tail = [];
     progress(0.05, 'reading file…');
-    await f.writeFile(inName, await fetchFile(file));
+    // the file is mounted, not copied: ffmpeg reads it from disk in pieces, so large recordings fit
+    const dir = `/in_${id}`;
+    await f.createDir(dir);
+    await f.mount('WORKERFS', { blobs: [{ name: inName, data: file }] }, dir);
     onProgress = (p) => progress(0.1 + 0.88 * Math.min(1, Math.max(0, p)), 'converting…');
     progress(0.1, 'converting…');
     try {
-      const code = await f.exec(['-y', '-i', inName, ...args, outName]);
+      const code = await f.exec(['-y', '-i', `${dir}/${inName}`, ...args, outName]);
       if (code !== 0) throw new Error('Conversion failed: ' + (tail.filter(Boolean).slice(-2).join(' ') || `ffmpeg exit ${code}`));
       const data = await f.readFile(outName);
       if (!data.length) throw new Error('Conversion produced an empty file.');
       return new Blob([data.buffer], { type: mime });
     } finally {
       onProgress = null;
-      await f.deleteFile(inName).catch(() => {});
+      await f.unmount(dir).catch(() => {});
+      await f.deleteDir(dir).catch(() => {});
       await f.deleteFile(outName).catch(() => {});
     }
   });

@@ -1,5 +1,7 @@
 // The structure of the lane: paving, canopy, columns, railing and the two end gates.
-import { T, LAYOUT, JP, MONO, random, tex, normalFrom, fit, mat, glow, lightPool, mesh, box, plane, cyl, ball, cable, group } from './kit.js';
+import { T, LAYOUT, JP, MONO, random, tex, fit, mat, glow, lightPool, mesh, box, plane, cyl, ball, cable, group } from './kit.js';
+import { weather, setLaneMap } from './surfaces.js';
+import { dressPaving, pavingMaps, laneMap } from './surfaces-ground.js';
 
 const { x0: X0, x1: X1, stallZ: SZ, railZ: RZ, roofY: RY, roofZ1: RZ1 } = LAYOUT;
 const PI = Math.PI;
@@ -76,7 +78,7 @@ function makeMaterials() {
     speckle(g, 512, 128, r, 3000, ['rgba(0,0,0,.25)', 'rgba(255,255,255,.2)'], 1, 2.5);
     g.fillStyle = 'rgba(40,34,28,.6)'; g.fillRect(0, 0, 3, 128);
   });
-  return {
+  const M = {
     steel: mat('#3a4044', { map: steelMap, roughness: 0.52, metalness: 0.55 }),
     steelLight: mat('#8b9296', { map: steelMap, roughness: 0.45, metalness: 0.6 }),
     column: mat('#47565a', { map: steelMap, roughness: 0.5, metalness: 0.4 }),
@@ -97,6 +99,11 @@ function makeMaterials() {
     leafB: mat('#7b7a2c', { roughness: 0.85 }),
     leafC: mat('#b5782a', { roughness: 0.85 }),
   };
+  for (const [kind, names] of [
+    ['steel', ['steel', 'steelLight', 'dark']], ['paint', ['column', 'cream', 'red', 'vermilion', 'green', 'yellow', 'navy', 'white']],
+    ['galv', ['galv']], ['wood', ['wood']], ['stone', ['stone']], ['concrete', ['concrete']],
+  ]) for (const n of names) weather(M[n], kind);
+  return M;
 }
 
 /* ======================================================================== floor */
@@ -144,31 +151,11 @@ function floor(p, M) {
       const x = rc() * S, y = rc() * S;
       g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 30, y + (rc() - 0.5) * 30, x + 30 + rc() * 50, y + (rc() - 0.5) * 30); g.stroke();
     }
+    dressPaving(g, S, tiles, tw, th);
   });
-  const normal = normalFrom(512, 512, (g) => {
-    const rn = random(77);
-    g.scale(0.5, 0.5);
-    g.fillStyle = '#303030'; g.fillRect(0, 0, S, S);
-    each((t, x) => {
-      const l = 165 + t.v * 20;
-      g.fillStyle = `rgb(${l - 40},${l - 40},${l - 40})`; g.fillRect(x + 3, t.y + 3, tw - 6, th - 6);
-      g.fillStyle = `rgb(${l},${l},${l})`; g.fillRect(x + 6, t.y + 6, tw - 12, th - 12);
-    });
-    speckle(g, S, S, rn, 9000, ['rgba(0,0,0,.22)', 'rgba(255,255,255,.18)'], 2, 4);
-  }, 2.2);
-  const rough = tex(512, 512, (g) => {
-    const rn = random(78);
-    g.scale(0.5, 0.5);
-    g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, S, S);
-    each((t, x) => {
-      const l = 135 + t.warm * 55;
-      g.fillStyle = `rgb(${l},${l},${l})`; g.fillRect(x + 3, t.y + 3, tw - 6, th - 6);
-    });
-    for (const s of stains) blot(g, s.x, s.y, s.r, '40,40,40', s.a * 2.2);
-    for (let i = 0; i < 18; i++) blot(g, rn() * S, rn() * S, 30 + rn() * 90, '50,50,50', 0.35);
-    speckle(g, S, S, rn, 6000, ['rgba(255,255,255,.3)', 'rgba(0,0,0,.25)'], 2, 4);
-  }, { data: true });
-  const paving = mat('#ffffff', { map: albedo, normalMap: normal, roughnessMap: rough, roughness: 0.92, metalness: 0.04 });
+  const { normal, roughness } = pavingMaps(S, tiles, tw, th);
+  setLaneMap(laneMap());
+  const paving = weather(mat('#ffffff', { map: albedo, normalMap: normal, roughnessMap: roughness, roughness: 0.95, metalness: 0.04 }), 'paving');
 
   for (let i = 0; i < 10; i++) {
     lay(plane(p, 4, depth, paving, X0 + 2 + i * 4, 0, (SZ + RZ) / 2), i % 2 ? PI : 0);
@@ -179,8 +166,8 @@ function floor(p, M) {
 
 function tactile(p, M) {
   const Z = 1.35;
-  const base = mat('#c99a1e', { roughness: 0.6 });
-  const bump = mat('#e4b52a', { roughness: 0.48 });
+  const base = weather(mat('#c99a1e', { roughness: 0.6 }), 'tactile');
+  const bump = weather(mat('#e4b52a', { roughness: 0.48 }), 'tactile');
   const dotGeo = new T.CylinderGeometry(0.013, 0.02, 0.008, 9);
   const n = Math.floor((X1 - X0) / 0.3);
   const junctions = new Set([-19.5, -12, -6, 0, 6, 12, 19.5].map((x) => Math.round((x - X0 - 0.15) / 0.3)));
@@ -208,7 +195,7 @@ function drains(p, M) {
     speckle(g, 512, 64, r, 500, ['rgba(110,60,20,.5)', 'rgba(0,0,0,.35)']);
     for (let i = 0; i < 40; i++) { g.fillStyle = r() < 0.5 ? '#8a6a24' : '#4a3a20'; g.fillRect(r() * 512, 12 + r() * 40, 3 + r() * 5, 2 + r() * 3); }
   });
-  const grate = mat('#ffffff', { map: grateMap, roughness: 0.45, metalness: 0.5 });
+  const grate = weather(mat('#ffffff', { map: grateMap, roughness: 0.45, metalness: 0.5 }), 'ironwork');
   for (const z of [-0.45, 3.1]) {
     for (let i = 0; i < 40; i++) lay(plane(p, 1, 0.15, grate, X0 + 0.5 + i, 0.0025, z));
     for (const s of [-1, 1]) for (let i = 0; i < 10; i++) flat(box(p, 4, 0.006, 0.014, M.galv, X0 + 2 + i * 4, 0.003, z + s * 0.083));
@@ -228,11 +215,11 @@ function drains(p, M) {
     fit(g, '夕凪', 128, 128, 56, 26);
     speckle(g, 256, 256, random(6), 900, ['rgba(0,0,0,.35)', 'rgba(150,90,40,.35)', 'rgba(255,255,255,.2)']);
   });
-  const lidMat = mat('#ffffff', { map: lid, roughness: 0.42, metalness: 0.55 });
+  const lidMat = weather(mat('#ffffff', { map: lid, roughness: 0.42, metalness: 0.55 }), 'ironwork');
   const disc = new T.CircleGeometry(0.29, 28);
   for (const [x, z] of [[-3.4, 2.1], [4.7, 0.45], [-11.2, 0.7], [12.6, 2.3], [-17, 2]]) lay(mesh(p, disc, lidMat, x, 0.0028, z), x);
-  const sq = mat('#77746d', { map: grateMap, roughness: 0.4, metalness: 0.6 });
-  for (const [x, z] of [[2.55, 2.25], [-7.9, 2.55], [8.8, 0.15], [15.5, 0.6]]) {
+  const sq = weather(mat('#77746d', { map: grateMap, roughness: 0.4, metalness: 0.6 }), 'ironwork');
+  for (const [x, z] of [[2.55, 2.25], [-7.9, 2.55], [8.8, 0.42], [15.5, 0.6]]) {
     lay(plane(p, 0.42, 0.42, M.galv, x, 0.002, z));
     lay(plane(p, 0.36, 0.36, sq, x, 0.0032, z));
   }
@@ -275,15 +262,15 @@ function markingsAndLitter(p) {
   const paint = mat('#ffffff', { map: atlas, transparent: true, depthWrite: false, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
   const put = (name, w, h, x, z, turn = 0) => lay(cell(p, w, h, paint, cells[name], A, A, x, 0.0015, z), turn);
   put('wait', 1.5, 0.375, 0, 1.78);
-  put('feet', 0.42, 0.42, 0, 2.15);
-  put('queue', 1.4, 0.35, -2.9, 0.25);
-  put('queue', 1.4, 0.35, 3.3, 0.22);
+  put('feet', 0.42, 0.42, 0, 2.22);
+  put('queue', 1.4, 0.35, -2.9, 0.97);
+  put('queue', 1.4, 0.35, 3.3, 0.97);
   // these read along the direction of travel
-  for (const [x, dir] of [[-3, 1], [3, -1], [-9.5, 1], [9.5, -1], [-16, 1], [16, -1]]) put('arrowL', 0.55, 0.55, x, 2.25, dir > 0 ? 0 : PI);
-  put('walk', 1.8, 0.45, 5.2, 1.95, -PI / 2);
-  put('walk', 1.8, 0.45, -5.6, 1.95, PI / 2);
-  put('exit', 1.7, 0.53, 11.5, 0.6, -PI / 2);
-  put('exit', 1.7, 0.53, -11.8, 0.6, PI / 2);
+  for (const [x, dir] of [[-2.45, 1], [3.45, -1], [-9.5, 1], [9.5, -1], [-16, 1], [16, -1]]) put('arrowL', 0.55, 0.55, x, 2.25, dir > 0 ? 0 : PI);
+  put('walk', 1.2, 0.3, 5.2, 2.14, -PI / 2);
+  put('walk', 1.2, 0.3, -5.6, 2.14, PI / 2);
+  put('exit', 0.95, 0.3, 10.7, 0.68, -PI / 2);
+  put('exit', 0.95, 0.3, -12.3, 0.68, PI / 2);
   put('stop', 0.6, 0.6, 17.6, 2.1, -PI / 2);
   put('stop', 0.6, 0.6, -17.6, 2.1, PI / 2);
   put('nosmoke', 0.5, 0.5, 7.4, 2.5, -PI / 2);
@@ -363,7 +350,7 @@ function roofSheet(p, M) {
     g.fillStyle = 'rgba(30,30,30,.55)'; g.fillRect(0, 250, 512, 3);
     for (let x = 8; x < 512; x += 32) for (const y of [16, 240, 268, 496]) { g.beginPath(); g.arc(x, y, 3, 0, PI * 2); g.fill(); }
   }, { repeat: [1, 1] });
-  const sheet = mat('#8a8f92', { map: sheetMap, roughness: 0.55, metalness: 0.45, side: T.DoubleSide });
+  const sheet = weather(mat('#8a8f92', { map: sheetMap, roughness: 0.55, metalness: 0.45, side: T.DoubleSide }), 'roof');
   const skyMap = tex(128, 512, (g) => {
     const grad = g.createLinearGradient(0, 0, 0, 512);
     grad.addColorStop(0, '#e9c89a'); grad.addColorStop(1, '#ffe4b4');
@@ -560,7 +547,7 @@ function wayfinding(p, M) {
   const signs = [
     (g) => { panel(g, '#f0c22c', '#17140f'); txt(g, '←', 80, 102, 100, 120); txt(g, '夕凪坂駅 北口', 560, 74, 780, 92); txt(g, 'Yunagizaka Sta. North Exit', 560, 160, 780, 44); },
     (g) => { panel(g, '#f4f2ea', '#1c2430'); chip(g, '#2f8f6a', 'K', 110); txt(g, '琴ノ浜線 のりば 1·2', 600, 74, 780, 88); txt(g, 'Kotonohama Line  Platforms', 600, 160, 780, 42); },
-    (g) => { panel(g, '#14495a', '#f2efe4'); txt(g, '鈴掛横丁', 370, 100, 660, 118); txt(g, 'Suzukake Alley', 370, 182, 500, 34); txt(g, '→', 900, 102, 160, 130); g.fillStyle = '#e9a13c'; g.fillRect(730, 30, 8, 144); },
+    (g) => { panel(g, '#14495a', '#f2efe4'); txt(g, '鈴掛横丁', 370, 82, 660, 106); txt(g, 'Suzukake Alley', 370, 164, 500, 36); txt(g, '→', 900, 102, 160, 130); g.fillStyle = '#e9a13c'; g.fillRect(730, 30, 8, 144); },
     (g) => { panel(g, '#f4f2ea', '#1c2430'); chip(g, '#c4512c', 'A', 110); txt(g, '朝霧線・バスのりば', 590, 74, 780, 86); txt(g, 'Asagiri Line / Bus  →', 590, 160, 780, 44); },
     (g) => { panel(g, '#f0c22c', '#17140f'); txt(g, '南口', 230, 90, 360, 124); txt(g, 'South Exit', 230, 176, 340, 38); txt(g, 'お手洗い　コインロッカー', 710, 76, 560, 62); txt(g, 'Toilets / Lockers  →', 710, 152, 560, 46); },
   ];
@@ -710,7 +697,7 @@ function columns(p, M, N) {
     speckle(g, 256, 256, r, 500, ['rgba(80,60,40,.5)', 'rgba(255,255,255,.3)'], 1, 4);
     for (let i = 0; i < 18; i++) blot(g, r() * 256, 180 + r() * 76, 10 + r() * 30, '60,45,30', 0.35);
   });
-  const hazard = mat('#ffffff', { map: hazardMap, roughness: 0.6 });
+  const hazard = weather(mat('#ffffff', { map: hazardMap, roughness: 0.6 }), 'paint');
   const vmap = tex(512, 512, (g) => {
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const names = [['#14495a', '鈴掛横丁'], ['#2f6150', '夕凪坂駅'], ['#8d2f24', '足元注意'], ['#26344d', '琴ノ浜線']];
@@ -745,17 +732,21 @@ function columns(p, M, N) {
     box(p, 0.15, 0.56, 0.012, M.dark, x, 1.92, COLZ - 0.078);
     turnY(cell(p, 0.13, 0.52, vsign, c, 512, 512, x, 1.92, COLZ - 0.085), PI);
     const toward = x < 0 ? 1 : -1;
-    N.put(p, 'poster', i, 0.14, 0.2, x + toward * 0.0665, 1.38, COLZ, toward * PI / 2);
-    N.put(p, 'sticker', i + 2, 0.13, 0.077, x + toward * 0.0668, 1.12, COLZ, toward * PI / 2);
+    // the button box takes the top of its post, so the notices sit below it there
+    const button = i % 3 === 1;
+    // a device's own label only where the device is: 1 is the emergency button, 6 the extinguisher
+    const label = button ? 1 : [1, 6].includes((i + 2) % 8) ? 2 : i + 2;
+    N.put(p, 'poster', i, 0.14, 0.2, x + toward * 0.0665, button ? 1.2 : 1.38, COLZ, toward * PI / 2);
+    N.put(p, 'sticker', label, 0.13, 0.077, x + toward * 0.0668, button ? 0.96 : 1.12, COLZ, toward * PI / 2);
     N.put(p, 'poster', i + 3, 0.135, 0.19, x, 1.4, COLZ - 0.0795, PI);
     if (i % 3 === 0) { // extinguisher cabinet
       box(p, 0.22, 0.46, 0.14, M.red, x + toward * 0.18, 0.86, COLZ + 0.01);
       N.put(p, 'sticker', 6, 0.16, 0.096, x + toward * 0.18, 0.95, COLZ - 0.062, PI);
       box(p, 0.16, 0.012, 0.008, M.white, x + toward * 0.18, 0.74, COLZ - 0.063);
     }
-    if (i % 3 === 1) { // emergency button post box
-      box(p, 0.12, 0.2, 0.09, M.yellow, x + toward * 0.115, 1.45, COLZ);
-      const b = cyl(p, 0.03, 0.03, M.red, x + toward * 0.185, 1.46, COLZ, 12); b.rotation.z = PI / 2;
+    if (button) { // emergency button post box
+      box(p, 0.12, 0.2, 0.09, M.yellow, x + toward * 0.115, 1.46, COLZ);
+      const b = cyl(p, 0.03, 0.03, M.red, x + toward * 0.185, 1.47, COLZ, 12); b.rotation.z = PI / 2;
     }
   });
   // forgotten umbrellas, hung from the rail beside a column
@@ -780,8 +771,8 @@ function railing(p, M, N) {
     for (let i = 0; i < 50; i++) { g.fillStyle = 'rgba(90,60,35,.18)'; g.fillRect(r() * 512, r() * 180, 1 + r() * 3, 10 + r() * 50); }
     for (let i = 0; i < 30; i++) blot(g, r() * 512, 190 + r() * 66, 10 + r() * 30, '70,52,34', 0.25);
   });
-  const panel = mat('#ffffff', { map: panelMap, roughness: 0.5, metalness: 0.15 });
-  const frame = mat('#54696a', { roughness: 0.45, metalness: 0.45 });
+  const panel = weather(mat('#ffffff', { map: panelMap, roughness: 0.5, metalness: 0.15 }), 'enamel');
+  const frame = weather(mat('#54696a', { roughness: 0.45, metalness: 0.45 }), 'paint');
   const z = RZ;
 
   // kerb

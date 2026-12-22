@@ -240,6 +240,9 @@ export function createParticles(T) {
 
 const mulColor = (T, hex, k) => new T.Color(hex).multiplyScalar(k);
 
+// out at the open edge: the station signs and departure boards hang inside z 2.0
+const LANTERNS_Z = 2.27;
+
 /** A row of paper lanterns on a string. Returns { group, update }. */
 function lanternRow(T, g, { z, y, xs, colors, rnd, scale = 1 }) {
   const n = xs.length;
@@ -423,7 +426,7 @@ export function createDecor(T, { floorY = 0 } = {}) {
     const hang = mk(ROOF), floor = mk(floorY);
     garland(T, hang, { map: leafMap(T, 'blossom'), palette: ['#ffb7c9', '#ffc9d6', '#ffa3bb', '#ffe3ea', '#ff9cb5'], seed: 5, emissive: '#7a3a4a', size: 0.34 });
     const xs = xsFor(1.55, 19, 1.25, rnd);
-    lanternRow(T, hang, { z: 1.62, y: -0.06, xs, colors: [mulColor(T, '#ff8fb0', 1.05), mulColor(T, '#ffd6e2', 1.0)], rnd, scale: 0.8 });
+    lanternRow(T, hang, { z: LANTERNS_Z, y: -0.06, xs, colors: [mulColor(T, '#ff8fb0', 1.05), mulColor(T, '#ffd6e2', 1.0)], rnd, scale: 0.8 });
     litterPiles(T, floor, { map: leafMap(T, 'petal'), palette: ['#ffc2d0', '#ffd6df', '#ffaec4', '#fff0f3'], seed: 6, floorY: 0, size: 0.05 });
     out.spring = { hang, floor };
   }
@@ -431,8 +434,8 @@ export function createDecor(T, { floorY = 0 } = {}) {
   {
     const hang = mk(ROOF), floor = mk(floorY);
     const xs = xsFor(1.5, 19, 0.95, rnd);
-    lanternRow(T, hang, { z: 1.62, y: -0.06, xs, colors: [mulColor(T, '#ff3016', 1.25), mulColor(T, '#ffe2b0', 1.05), mulColor(T, '#ff3016', 1.25)], rnd });
-    const fx = [[2.7, 2.15, 0.22], [-2.9, 2.2, 0.3], [5.2, 2.1, 0.2], [-5.6, 2.15, 0.26], [8.2, 2.2, 0.3], [-8.7, 2.1, 0.22], [11.8, 2.15, 0.26], [-12.2, 2.2, 0.2], [15.4, 2.1, 0.3], [-16, 2.15, 0.24]];
+    lanternRow(T, hang, { z: LANTERNS_Z, y: -0.06, xs, colors: [mulColor(T, '#ff3016', 1.25), mulColor(T, '#ffe2b0', 1.05), mulColor(T, '#ff3016', 1.25)], rnd });
+    const fx = [[2.7, 1.98, 0.22], [-2.9, 1.98, 0.3], [5.2, 1.98, 0.2], [-5.6, 1.98, 0.26], [8.2, 1.98, 0.3], [-8.7, 1.98, 0.22], [11.8, 1.98, 0.26], [-12.2, 1.98, 0.2], [15.4, 1.98, 0.3], [-16, 1.98, 0.24]];
     const sway = furinSet(T, hang, fx, rnd);
     out.summer = { hang, floor, sway };
   }
@@ -441,7 +444,7 @@ export function createDecor(T, { floorY = 0 } = {}) {
     const hang = mk(ROOF), floor = mk(floorY);
     garland(T, hang, { map: leafMap(T, 'maple'), palette: ['#d6361c', '#ee7a1c', '#f2b52a', '#b82a18', '#e8581a'], seed: 8, emissive: '#6a2a0a', size: 0.36 });
     const xs = xsFor(1.55, 19, 1.25, rnd);
-    lanternRow(T, hang, { z: 1.62, y: -0.06, xs, colors: [mulColor(T, '#ff8a22', 1.2), mulColor(T, '#ffb458', 1.1)], rnd, scale: 0.85 });
+    lanternRow(T, hang, { z: LANTERNS_Z, y: -0.06, xs, colors: [mulColor(T, '#ff8a22', 1.2), mulColor(T, '#ffb458', 1.1)], rnd, scale: 0.85 });
     litterPiles(T, floor, { map: leafMap(T, 'mapleOne'), palette: ['#d6361c', '#ee7a1c', '#f2b52a', '#a8281a', '#c85a14'], seed: 9, floorY: 0, size: 0.085, n: 44 });
     out.autumn = { hang, floor };
   }
@@ -450,7 +453,7 @@ export function createDecor(T, { floorY = 0 } = {}) {
     const hang = mk(ROOF), floor = mk(floorY);
     icicles(T, hang, rnd);
     const xs = xsFor(1.55, 19, 1.5, rnd);
-    lanternRow(T, hang, { z: 1.62, y: -0.06, xs, colors: [mulColor(T, '#ff9a30', 1.3), mulColor(T, '#ffc070', 1.15)], rnd, scale: 0.9 });
+    lanternRow(T, hang, { z: LANTERNS_Z, y: -0.06, xs, colors: [mulColor(T, '#ff9a30', 1.3), mulColor(T, '#ffc070', 1.15)], rnd, scale: 0.9 });
     snowMounds(T, floor, rnd, 0);
     out.winter = { hang, floor };
   }
